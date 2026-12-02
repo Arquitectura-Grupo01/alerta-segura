@@ -63,10 +63,11 @@ Resultado «Cubierto» significa que el control ya existía y un test lo comprue
 
 ## Hallazgos y corrección
 
-Los dos hallazgos son de severidad baja. Ninguno estaba al alcance de una persona sin cuenta, y se corrigieron en el commit `fix: bloquea el prefijo NAT64 y responde 404 a un id no numérico en el catálogo`. El plan pide registrar cada hallazgo como aviso de seguridad privado y citar el PR que lo corrige. Los avisos y el PR quedan por hacer, porque este trabajo no abre PR.
+Hubo tres hallazgos. Los dos primeros son de severidad baja, no estaban al alcance de una persona sin cuenta y se corrigieron en el commit `fix: bloquea el prefijo NAT64 y responde 404 a un id no numérico en el catálogo`. El tercero es de severidad media: lo encontró CodeQL al abrir el PR #47 y se corrigió en el commit `fix: busca el enlace compartido en tiempo lineal`. Los tres van en el PR #47. El plan pide registrar cada hallazgo como aviso de seguridad privado que cite el PR que lo corrige: los avisos quedan por crear.
 
 1. Direcciones de traducción NAT64. `ip_es_publica` daba por públicas las direcciones del prefijo `64:ff9b::/96`. En una red con un traductor NAT64, una de ellas se conecta como la IPv4 que lleva dentro, y esa IPv4 podía ser la de la metadata de la nube. Render no usa NAT64 hoy, así que el riesgo era de despliegue futuro. Ahora se evalúa la IPv4 incrustada.
 2. Error 500 en la consola. Dos páginas del catálogo fallaban con un identificador que no es un número. Pedía sesión de administrador con TOTP y mostraba la página de error de texto fijo, sin datos internos. Ahora responden 404.
+3. Expresión regular lenta en el inicio. Al recibir un texto compartido por GET, el inicio buscaba el primer enlace con una expresión que repasaba «a.a.a.a…» desde cada letra, y quitaba la puntuación final con otra que era cuadrática. Con 20 000 caracteres tardaba 14 s por parámetro, el inicio lee tres y no tiene rate limit, así que una sola solicitud ocupaba un proceso cerca de 40 s. Ahora el dominio solo empieza al inicio de una palabra, sus etiquetas no se devuelven una vez leídas y la puntuación se quita con `rstrip`: los mismos textos tardan 2 ms. `tests/test_pwa.py` lo prueba con cuatro textos hostiles. Los casos de ReDoS de este informe cubrían el texto del mensaje y no esta entrada.
 
 No quedan hallazgos abiertos.
 
