@@ -7,7 +7,8 @@ services:
     # inicializa el volumen.
     environment:
       POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+    # Solo en esta máquina: nada de la base queda abierto a la red.
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/init_postgres.sql:/docker-entrypoint-initdb.d/init_postgres.sql:ro
@@ -20,7 +21,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
 
   web:
     build: .
@@ -30,7 +31,7 @@ services:
       DATABASE_URL: postgres://alerta:alerta@db:5432/alerta
       REDIS_URL: redis://redis:6379/0
       REDIS_CACHE_URL: redis://redis:6379/1
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: [".:/app"]
     # La red "modelo" es interna: solo web llega al modelo local y el modelo no sale a
     # internet. Para usarlo, ALERTA_MODELO_URL=http://modelo:11434 en .env.

@@ -2,7 +2,8 @@
 #
 # DIRECCION_PUBLICA es el nombre con el que el backend llega aquí, por ejemplo
 # inferencia.ejemplo.pe (Caddy saca el certificado solo). Con un túnel, que ya cifra el
-# tráfico, se usa el sitio :8080 de abajo. TOKEN_INFERENCIA viene de .env: es el mismo
+# tráfico, se usa el sitio :8080 de abajo. Vacía, el contenedor la deja en localhost: un
+# sitio sin dirección sería tomado como el bloque de opciones globales. TOKEN_INFERENCIA viene de .env: es el mismo
 # valor que el backend tiene en ALERTA_MODELO_TOKEN.
 
 (solo_chat) {
