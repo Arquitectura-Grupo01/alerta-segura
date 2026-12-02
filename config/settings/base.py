@@ -191,7 +191,7 @@ ABUSEIPDB_API_KEY = env("ABUSEIPDB_API_KEY", default="")
 ALERTA_MODELO_URL = env("ALERTA_MODELO_URL", default="")
 ALERTA_MODELO_NOMBRE = env("ALERTA_MODELO_NOMBRE", default="qwen3-vl:4b-instruct")
 ALERTA_MODELO_TOKEN = env("ALERTA_MODELO_TOKEN", default="")
-ALERTA_MODELO_SEGUNDOS = min(env.int("ALERTA_MODELO_SEGUNDOS", default=25), 45)
+ALERTA_MODELO_SEGUNDOS = min(env.int("ALERTA_MODELO_SEGUNDOS", default=40), 45)
 
 LOGGING = {
     "version": 1,

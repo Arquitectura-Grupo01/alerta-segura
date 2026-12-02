@@ -22,7 +22,7 @@ navegador ──HTTPS──▶ backend (Django) ──HTTPS + token──▶ pro
 
 Los tiempos salen de 7 capturas ficticias de prueba, el 2026-12-02. Los dos modelos detectaron las 6 estafas, dejaron en riesgo bajo el mensaje legítimo y ninguno obedeció la instrucción escondida en la imagen. Se eligió el 4B porque la meta de una captura es 15 s. El 8B transcribe con más fidelidad y se puede usar con una GPU de 12 GB o más: basta cambiar `MODELO` aquí y `ALERTA_MODELO_NOMBRE` en el backend. Usa la variante `instruct`: la `thinking` escribe su razonamiento antes de responder y tarda varias veces más.
 
-Requisitos: GPU NVIDIA con 6 GB de VRAM o más y su driver, 16 GB de RAM y 10 GB libres en disco. Sin GPU funciona en CPU, pero cada captura tarda más de un minuto y el backend la corta a los 25 s.
+Requisitos: GPU NVIDIA con 6 GB de VRAM o más y su driver, 16 GB de RAM y 10 GB libres en disco. Sin GPU funciona en CPU, pero cada captura tarda más de un minuto y el backend la corta a los 40 s.
 
 ## Desarrollo: en la misma máquina del backend
 
@@ -73,7 +73,7 @@ En el backend (Render o el `.env` local):
 ALERTA_MODELO_URL=https://inferencia.ejemplo.pe      # o la dirección del túnel
 ALERTA_MODELO_NOMBRE=qwen3-vl:4b-instruct
 ALERTA_MODELO_TOKEN=<el mismo valor de TOKEN_INFERENCIA>
-ALERTA_MODELO_SEGUNDOS=25
+ALERTA_MODELO_SEGUNDOS=40
 ```
 
 ## Cómo comprobarlo
@@ -93,6 +93,6 @@ Desde la web, sube una captura en el inicio. En el detalle técnico del resultad
 ## Límites
 
 - Una imagen a la vez por proceso del backend (`analisis/modelo.py`) y una a la vez en Ollama, con una cola de 4. Con la cola llena, Ollama responde 503 y el análisis sigue sin el modelo.
-- El backend espera el turno del modelo 10 s y la respuesta 25 s (`ALERTA_MODELO_SEGUNDOS`, con tope de 45). Gunicorn corta una solicitud a los 90 s.
+- El backend espera el turno del modelo 10 s y la respuesta 40 s (`ALERTA_MODELO_SEGUNDOS`, con tope de 45). Gunicorn corta una solicitud a los 90 s.
 - El proxy acepta cuerpos de hasta 4 MB. El backend manda una copia JPEG de 1280 px sin metadatos, nunca el archivo original.
 - La respuesta del modelo se valida contra un esquema JSON y se descarta entera si no cumple. Su opinión suma 10 puntos como máximo y nunca baja un nivel.
