@@ -294,6 +294,17 @@ def test_un_qr_de_pago_muestra_comercio_y_ciudad_y_advierte(client, settings):
 
 
 @pytest.mark.django_db
+def test_un_qr_de_pago_mal_armado_no_pide_comparar_un_nombre_que_no_muestra(client, settings):
+    settings.ALERTA_MODELO_URL = ""
+    # El campo 26 dice medir 37 caracteres y se come el resto: no se llega al nombre.
+    mal_armado = PAGO.replace("26300014", "26370014")
+    html = subir(client, qr_png(mal_armado)).content.decode()
+    assert "no trae el nombre del comercio" in html
+    assert "Compara ese nombre" not in html
+    assert "pegar un QR encima" in html
+
+
+@pytest.mark.django_db
 def test_un_qr_de_texto_se_muestra_y_no_se_analiza(client, settings):
     settings.ALERTA_MODELO_URL = ""
     respuesta = subir(client, qr_png("Mesa 4, carta del día"))

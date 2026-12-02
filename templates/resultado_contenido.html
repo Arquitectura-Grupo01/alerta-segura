@@ -43,8 +43,13 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             {% for codigo in qr %}
             <li>
               {% if codigo.tipo == "pago" %}
-              <p>Es un pago{% if codigo.comercio %} a <b>{{ codigo.comercio }}</b>{% endif %}{% if codigo.ciudad %}, en {{ codigo.ciudad }}{% endif %}.</p>
+              {% if codigo.comercio %}
+              <p>Es un pago a <b>{{ codigo.comercio }}</b>{% if codigo.ciudad %}, en {{ codigo.ciudad }}{% endif %}.</p>
               <p class="contenido-nota">Compara ese nombre con el que muestra tu app antes de pagar. Si no coincide, no pagues: alguien pudo pegar un QR encima del verdadero.</p>
+              {% else %}
+              <p>Es un pago, pero el código no trae el nombre del comercio.</p>
+              <p class="contenido-nota">Antes de pagar, mira el nombre que muestra tu app y confirma que sea el del negocio. Si no coincide, no pagues: alguien pudo pegar un QR encima del verdadero.</p>
+              {% endif %}
               {% elif codigo.tipo == "enlace" %}
               <p>Lleva a esta dirección:</p>
               <p class="contenido-destino mono">{{ codigo.texto }}</p>
