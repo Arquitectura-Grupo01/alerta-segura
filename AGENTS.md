@@ -42,7 +42,7 @@ docker build -t alerta-segura:ci .
 | App | Va aquí | No va aquí |
 |---|---|---|
 | `core` | capa de entrada (validación de tipo y tamaño, rate limit, CSRF, CSP), caché de resultados, auditoría, `/health/`, `/ready/`, `net.py` | puntaje, adaptadores de proveedores |
-| `analisis` | orquestador (tipo de entrada, consulta a la caché, tareas de Celery) y analizadores de URL, imagen (OCR y QR) y texto | cálculo del nivel, llamadas directas a proveedores |
+| `analisis` | orquestador (tipo de entrada, consulta a la caché, tareas de Celery) y analizadores de URL, imagen (cliente del modelo multimodal y lector de QR) y texto | cálculo del nivel, llamadas directas a proveedores |
 | `inteligencia` | un adaptador por proveedor de Threat Intelligence con interfaz común, timeout por fuente y circuit breaker | escritura en la reputación o en estadísticas |
 | `motor` | motor de riesgo, motor de explicación, base de reputación propia; es la única app que guarda resultados en la caché | vistas, llamadas de red |
 | `catalogo` | marcas, dominios oficiales y variantes de suplantación, con versión y auditoría | lógica de puntaje |

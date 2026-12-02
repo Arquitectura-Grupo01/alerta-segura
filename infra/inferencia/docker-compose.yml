@@ -1,0 +1,66 @@
+# Servidor de inferencia de Alerta Segura: Ollama con el modelo multimodal y un proxy
+# delante. Corre en una máquina con GPU distinta del backend. Ver README.md de esta carpeta.
+#
+# Ollama nunca se publica: vive en una red interna sin salida a internet y solo el proxy
+# llega a él. El proxy solo deja pasar POST /api/chat con el token; todo lo demás (bajar,
+# borrar o listar modelos) responde 404.
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    restart: unless-stopped
+    environment:
+      # Una imagen a la vez y una cola corta: con la cola llena, Ollama responde 503 y el
+      # backend sigue sin el modelo en vez de esperar.
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_QUEUE: "4"
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes: [modelos:/root/.ollama]
+    networks: [interna]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  proxy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    env_file: .env
+    # Sin un token de 32 caracteres o más el proxy no arranca: con el token vacío, la
+    # cabecera «Bearer » sin nada abriría la puerta.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        test $${#TOKEN_INFERENCIA} -ge 32
+        || { echo "Falta TOKEN_INFERENCIA de 32 caracteres o más en .env"; exit 1; };
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      # Con dominio propio, 80 y 443 para el certificado. Con un túnel, solo 127.0.0.1:8080.
+      - "${PUERTO_HTTP:-80}:80"
+      - "${PUERTO_HTTPS:-443}:443"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-datos:/data
+    networks: [interna, salida]
+    depends_on: [ollama]
+
+  # Descarga el modelo una vez. Es el único servicio con internet además del proxy.
+  descarga:
+    image: ollama/ollama:0.40.19
+    profiles: ["descarga"]
+    entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 5 && ollama pull ${MODELO:-qwen3-vl:4b-instruct}"]
+    volumes: [modelos:/root/.ollama]
+    networks: [salida]
+
+networks:
+  interna:
+    internal: true
+  salida: {}
+
+volumes:
+  modelos:
+  caddy-datos:
