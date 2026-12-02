@@ -7,5 +7,6 @@ whitenoise~=6.12
 psycopg[binary]~=3.3
 celery[redis]~=5.7
 httpx~=0.29
-django-otp~=1.7.5# PR de demostración de la tarea 59: NO SE INTEGRA. Versión con CVE conocida.
+django-otp~=1.7.5
+# PR de demostración de la tarea 59: NO SE INTEGRA. Versión con CVE conocida.
 requests==2.19.1
