@@ -4,16 +4,26 @@ Cada heurística es una función registrada con `@heuristica("codigo")` que reci
 el contexto del enlace y devuelve si encontró la señal. Para agregar una, basta
 con escribir la función; el motor de riesgo le asigna puntos y el motor de
 explicación, su texto. `tests/test_motor.py` falla si una señal queda sin ellos.
+
+Las heurísticas no abren el enlace. La única que mira la página, la del formulario que
+imita a una marca, recibe en el contexto lo que ya leyó `analisis.pagina`.
 """
+
+from __future__ import annotations
 
 import ipaddress
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from urllib.parse import unquote
+from typing import TYPE_CHECKING
+from urllib.parse import unquote, unquote_plus, urlsplit
 
 from analisis.normalizacion import EnlaceNormalizado, normalizar
+from analisis.plataformas import Recurso, identificar
+
+if TYPE_CHECKING:
+    from analisis.pagina import RevisionPagina
 
 ACORTADORES = frozenset({
     "bit.ly",
@@ -62,6 +72,9 @@ ALFABETOS_CONFUNDIBLES = ("LATIN", "CYRILLIC", "GREEK")
 
 MAXIMO_SUBDOMINIOS = 3
 
+# Una palabra: letras sin tilde y cifras seguidas. Todo lo demás separa.
+_PALABRA = re.compile(r"[a-z0-9]+")
+
 
 @dataclass(frozen=True)
 class Contexto:
@@ -75,10 +88,28 @@ class Contexto:
     ruta: str
     # Dominios oficiales del catálogo de marcas; vacío mientras no exista.
     oficiales: tuple[str, ...]
+    # Parámetros decodificados y en minúsculas, sin los de rastreo.
+    consulta: str = ""
+    # El grupo, archivo o página de terceros que abre el enlace, si está en una plataforma
+    # conocida (`analisis.plataformas`).
+    recurso: Recurso | None = None
+    # Lo que se vio en la página final, solo para el enlace donde termina.
+    pagina: RevisionPagina | None = None
 
     @property
     def es_ip(self) -> bool:
         return _es_ip(self.dominio) or detectar_ip_alternativa(self.dominio)
+
+    @property
+    def de_terceros(self) -> bool:
+        """Lo publicó alguien en una plataforma ajena: un grupo, un archivo, un subdominio."""
+        return self.recurso is not None and self.recurso.de_terceros
+
+    @property
+    def texto_de_la_ruta(self) -> str:
+        """Ruta, parámetros y el nombre del grupo o perfil, donde se busca una marca."""
+        identificador = self.recurso.identificador if self.recurso else ""
+        return f"{self.ruta} {self.consulta} {identificador}"
 
 
 Heuristica = Callable[[Contexto], bool]
@@ -101,22 +132,36 @@ def heuristica(codigo: str) -> Callable[[Heuristica], Heuristica]:
 def detectar_senales(
     enlace: str | EnlaceNormalizado,
     dominios_oficiales: Iterable[str] | None = None,
+    pagina: RevisionPagina | None = None,
 ) -> list[str]:
     """Devuelve los códigos de las señales encontradas, en el orden del registro.
 
     Acepta el texto que pegó la persona o un enlace ya normalizado. Con texto,
-    lanza `URLInvalida` si no se puede leer.
+    lanza `URLInvalida` si no se puede leer. `pagina` es lo que `analisis.pagina` vio en
+    la página donde termina este enlace.
     """
     if isinstance(enlace, str):
         enlace = normalizar(enlace)
+    contexto = contexto_de(enlace, dominios_oficiales, pagina)
+    return [codigo for codigo, detectar in HEURISTICAS.items() if detectar(contexto)]
 
-    contexto = Contexto(
+
+def contexto_de(
+    enlace: EnlaceNormalizado,
+    dominios_oficiales: Iterable[str] | None = None,
+    pagina: RevisionPagina | None = None,
+) -> Contexto:
+    """El contexto con que corren las heurísticas sobre un enlace ya normalizado."""
+    consulta = urlsplit(enlace.url).query
+    return Contexto(
         original=enlace.original,
         dominio=enlace.dominio,
         ruta=unquote(enlace.ruta).lower(),
         oficiales=tuple(_limpiar(oficial) for oficial in dominios_oficiales or ()),
+        consulta=unquote_plus(consulta).lower(),
+        recurso=identificar(enlace.dominio, enlace.ruta, consulta),
+        pagina=pagina,
     )
-    return [codigo for codigo, detectar in HEURISTICAS.items() if detectar(contexto)]
 
 
 # Heurísticas de la dirección
@@ -200,6 +245,29 @@ def _marca_en_subdominio(contexto: Contexto) -> bool:
 def _dominio_parecido(contexto: Contexto) -> bool:
     return bool(contexto.oficiales) and not contexto.es_ip and bool(
         detectar_dominio_parecido(contexto.dominio, contexto.oficiales)
+    )
+
+
+@heuristica("marca_en_ruta")
+def _marca_en_ruta(contexto: Contexto) -> bool:
+    # Una noticia con «bcp» en la ruta no imita a nadie. Cuenta si además pide claves o si
+    # el recurso lo publicó cualquiera, como un grupo de Telegram o un subdominio gratuito.
+    if not contexto.oficiales:
+        return False
+    if not (contexto.de_terceros or _palabras_sospechosas(contexto)):
+        return False
+    return bool(marca_en_ruta(contexto.dominio, contexto.texto_de_la_ruta, contexto.oficiales))
+
+
+@heuristica("formulario_imita_marca")
+def _formulario_imita_marca(contexto: Contexto) -> bool:
+    pagina = contexto.pagina
+    return bool(
+        contexto.oficiales
+        and pagina is not None
+        and pagina.pide_datos
+        and pagina.marca_que_imita
+        and not es_oficial(contexto.dominio, contexto.oficiales)
     )
 
 
@@ -318,6 +386,44 @@ def marca_imitada(dominio: str, dominios_oficiales: Iterable[str]) -> str:
         ):
             return _limpiar(oficial)
     return ""
+
+
+def es_oficial(dominio: str, dominios_oficiales: Iterable[str]) -> bool:
+    """True si el dominio es uno oficial del catálogo o un subdominio suyo."""
+    dominio = _limpiar(dominio)
+    return any(_pertenece(dominio, _limpiar(oficial)) for oficial in dominios_oficiales)
+
+
+def marca_en_ruta(dominio: str, texto: str, dominios_oficiales: Iterable[str]) -> str:
+    """El dominio oficial cuya marca aparece como palabra completa en `texto`.
+
+    `texto` es la ruta, los parámetros o el nombre de un grupo o perfil. La marca es el
+    nombre principal del dominio oficial, con 3 letras o más como en
+    `detectar_dominio_enganoso`: «bcp» encuentra `/bcp/login` y `t.me/bcp_soporte`, pero
+    no `/abcperu`. Vacío si no aparece ninguna o si `dominio` es oficial.
+    """
+    oficiales = [_limpiar(oficial) for oficial in dominios_oficiales]
+    if es_oficial(dominio, oficiales):
+        return ""
+    unidas = f" {' '.join(palabras(texto))} "
+    for oficial in oficiales:
+        marca = _etiqueta_principal(oficial)
+        if len(marca) < 3:
+            continue
+        if f" {' '.join(palabras(marca))} " in unidas:
+            return oficial
+    return ""
+
+
+def palabras(texto: str) -> list[str]:
+    """Las palabras del texto en minúsculas y sin tildes. «Contraseña_BCP» da
+    «contrasena» y «bcp». La expresión no retrocede: tarda lo mismo con texto hostil."""
+    return _PALABRA.findall(sin_tildes(texto.lower()))
+
+
+def sin_tildes(texto: str) -> str:
+    descompuesto = unicodedata.normalize("NFKD", texto)
+    return "".join(caracter for caracter in descompuesto if not unicodedata.combining(caracter))
 
 
 def separar_dominio(dominio: str) -> tuple[str, str]:

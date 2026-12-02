@@ -10,6 +10,7 @@ import ipaddress
 import json
 import logging
 import socket
+import ssl
 import time
 import zlib
 from dataclasses import dataclass, field
@@ -49,6 +50,18 @@ RESULTADO_DEMASIADAS_REDIRECCIONES = "demasiadas_redirecciones"
 RESULTADO_RESPUESTA_GRANDE = "respuesta_demasiado_grande"
 RESULTADO_TIEMPO_AGOTADO = "tiempo_agotado"
 RESULTADO_ERROR_DE_RED = "error_de_red"
+# El nombre no resolvió en el DNS. No es un destino bloqueado: no hay a dónde llegar.
+RESULTADO_NO_RESUELVE = "no_resuelve"
+# La web respondió, pero su certificado o su saludo TLS no son válidos.
+RESULTADO_ERROR_TLS = "error_tls"
+
+# Por qué un nombre no resolvió, en el `motivo` de RESULTADO_NO_RESUELVE.
+# NXDOMAIN: el nombre no existe.
+DNS_NO_EXISTE = "no_existe"
+# El nombre existe, pero no tiene ninguna dirección.
+DNS_SIN_DIRECCION = "sin_direccion"
+# El DNS no contestó o falló. Puede cambiar en minutos y no dice nada del nombre.
+DNS_TEMPORAL = "temporal"
 
 # Modelo de lenguaje local (tarea 51). Es la única excepción a la política: corre en la
 # misma máquina o en la red privada del equipo, que validar_url rechaza. Solo se llega a
@@ -70,6 +83,20 @@ class DestinoBloqueado(Exception):
         self.categoria = categoria
 
 
+class NoResuelve(DestinoBloqueado):
+    """El nombre no resolvió en el DNS: no hay ninguna IP a la que conectar.
+
+    No es un intento de llegar a una red interna, así que pedir_url no lo audita. Hereda
+    de DestinoBloqueado para que quien solo necesita una IP pública, como
+    `inteligencia.abuseipdb`, lo siga tratando igual. motivo es DNS_NO_EXISTE,
+    DNS_SIN_DIRECCION o DNS_TEMPORAL.
+    """
+
+    def __init__(self, mensaje, motivo):
+        super().__init__(mensaje, "no_resuelve")
+        self.motivo = motivo
+
+
 @dataclass(frozen=True)
 class RespuestaSegura:
     """Resultado de pedir_url. Solo con resultado "ok" la respuesta llegó completa."""
@@ -81,7 +108,8 @@ class RespuestaSegura:
     cuerpo: bytes = b""
     encabezados: dict = field(default_factory=dict)
     saltos: int = 0
-    # Por qué se bloqueó, cuando resultado es "destino_bloqueado".
+    # Por qué se bloqueó, cuando resultado es "destino_bloqueado", o por qué no resolvió
+    # el nombre, cuando es "no_resuelve".
     motivo: str = ""
 
 
@@ -105,24 +133,46 @@ def ip_es_publica(valor: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+# Códigos de getaddrinfo para un nombre que existe sin direcciones. EAI_NODATA no
+# existe en todas las plataformas.
+_ERRORES_SIN_DIRECCION = frozenset(
+    codigo for codigo in (getattr(socket, "EAI_NODATA", None),) if codigo is not None
+)
+
+
 def resolver_y_validar(host: str, puerto: int = 443) -> list[str]:
     """Resuelve el host y devuelve sus IPs solo si TODAS son públicas.
 
     Si una sola es privada se rechaza el destino completo: el sistema operativo
-    podría elegir cualquiera de ellas al conectar.
+    podría elegir cualquiera de ellas al conectar. Si el nombre no resuelve lanza
+    NoResuelve, que separa un nombre inexistente de una falla pasajera del DNS.
     """
     try:
         resultados = socket.getaddrinfo(host, puerto, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError) as exc:
-        raise DestinoBloqueado(f"No resuelve: {host}", "no_resuelve") from exc
+    except UnicodeError as exc:
+        # Un nombre que no se puede escribir en el DNS, como uno con una etiqueta de más
+        # de 63 letras, no puede existir.
+        raise NoResuelve(f"Nombre inválido: {host}", DNS_NO_EXISTE) from exc
+    except socket.gaierror as exc:
+        raise NoResuelve(f"No resuelve: {host}", _motivo_dns(exc)) from exc
 
     ips = sorted({r[4][0] for r in resultados})
     if not ips:
-        raise DestinoBloqueado(f"Sin direcciones: {host}", "no_resuelve")
+        raise NoResuelve(f"Sin direcciones: {host}", DNS_SIN_DIRECCION)
     bloqueadas = [ip for ip in ips if not ip_es_publica(ip)]
     if bloqueadas:
         raise DestinoBloqueado(f"{host} resuelve a red no permitida", "red_no_permitida")
     return ips
+
+
+def _motivo_dns(error: socket.gaierror) -> str:
+    """NXDOMAIN es un nombre que no existe. Otra falla, como EAI_AGAIN o EAI_FAIL, no
+    prueba nada del nombre: puede ser el DNS que no contestó."""
+    if error.errno == socket.EAI_NONAME:
+        return DNS_NO_EXISTE
+    if error.errno in _ERRORES_SIN_DIRECCION:
+        return DNS_SIN_DIRECCION
+    return DNS_TEMPORAL
 
 
 def validar_url(url: str) -> list[str]:
@@ -339,6 +389,7 @@ def _pedir_a_una_ip(cliente, metodo, url, ip, limite, encabezados, datos):
 def _pedir_a_las_ips(cliente, metodo, url, ips, limite, encabezados, datos):
     """Prueba las IPs validadas, IPv4 primero; solo reintenta si no se pudo conectar."""
     ultimo_fallo = None
+    fallo_tls = False
     # En orden alfabético muchas IPv6 quedan antes que las IPv4 ("2600:..." < "52...").
     # Sin salida IPv6, los tres intentos se gastaban sin probar ninguna IPv4.
     for ip in sorted(ips, key=lambda ip: ":" in ip)[:MAX_IPS_POR_DESTINO]:
@@ -346,14 +397,35 @@ def _pedir_a_las_ips(cliente, metodo, url, ips, limite, encabezados, datos):
             return _pedir_a_una_ip(cliente, metodo, url, ip, limite, encabezados, datos)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             ultimo_fallo = exc
+            fallo_tls = fallo_tls or _es_error_tls(exc)
         except httpx.TimeoutException:
             return RespuestaSegura(RESULTADO_TIEMPO_AGOTADO), None
         except (httpx.HTTPError, httpx.InvalidURL, UnicodeError, zlib.error):
             # InvalidURL: httpx rechaza, por ejemplo, un carácter de control en la ruta.
             return RespuestaSegura(RESULTADO_ERROR_DE_RED), None
+    # Un certificado inválido dice más que una conexión rechazada en otra IP: la web
+    # está ahí, y el navegador mostraría una advertencia.
+    if fallo_tls:
+        return RespuestaSegura(RESULTADO_ERROR_TLS), None
     if isinstance(ultimo_fallo, httpx.ConnectTimeout):
         return RespuestaSegura(RESULTADO_TIEMPO_AGOTADO), None
     return RespuestaSegura(RESULTADO_ERROR_DE_RED), None
+
+
+def _es_error_tls(error: BaseException) -> bool:
+    """True si la conexión falló por el certificado o por el saludo TLS.
+
+    httpx envuelve el ssl.SSLError de la conexión en un ConnectError, así que se busca
+    en la cadena de causas, con tope por si la cadena tuviera un ciclo.
+    """
+    actual = error
+    for _ in range(10):
+        if actual is None:
+            return False
+        if isinstance(actual, ssl.SSLError):
+            return True
+        actual = actual.__cause__ or actual.__context__
+    return False
 
 
 def pedir_url(
@@ -369,7 +441,9 @@ def pedir_url(
     """Pide una URL aplicando la política de salida y devuelve un RespuestaSegura.
 
     Cada destino, el inicial y los de las redirecciones, pasa por validar_url. Un destino
-    bloqueado deja un evento de auditoría y el resultado dice "destino_bloqueado".
+    bloqueado deja un evento de auditoría y el resultado dice "destino_bloqueado". Un
+    nombre que no resuelve no es un bloqueo: el resultado dice "no_resuelve", con su
+    motivo, y no se audita. Un certificado inválido da "error_tls".
     GET, HEAD y POST, sin cookies. max_redirecciones y plazo_segundos solo pueden bajar
     los valores de la política, que son los que se usan si faltan: el analizador de URL
     los usa para repartir sus 3 saltos y su tiempo entre varias llamadas.
@@ -408,6 +482,9 @@ def pedir_url(
                 return RespuestaSegura(RESULTADO_TIEMPO_AGOTADO, saltos=salto)
             try:
                 ips = validar_url(actual)  # una sola resolución DNS por salto
+            except NoResuelve as exc:
+                # Un nombre inexistente no es un intento de llegar a una red interna.
+                return RespuestaSegura(RESULTADO_NO_RESUELVE, saltos=salto, motivo=exc.motivo)
             except DestinoBloqueado as exc:
                 _auditar_bloqueo(exc.categoria, salto)
                 return RespuestaSegura(RESULTADO_BLOQUEADO, saltos=salto, motivo=exc.categoria)
