@@ -871,6 +871,8 @@ svg {
 .nivel-cuidado { --color-nivel: var(--cuidado); }
 .nivel-peligroso { --color-nivel: var(--peligroso); }
 .nivel-alto { --color-nivel: var(--alto); }
+/* Resultado sin nivel (motor.estado): sin color de riesgo, con el texto secundario. */
+.nivel-neutro { --color-nivel: var(--secundario); }
 
 .nivel-nombre {
   display: flex;
@@ -2158,7 +2160,8 @@ html[data-contraste="alto"] :focus-visible { outline-width: 4px; }
 
 .contenido-lista p { margin: 0; }
 
-.contenido-lista .contenido-nota {
+.contenido-lista .contenido-nota,
+.contenido-bloque > .contenido-nota {
   margin-top: 6px;
   color: var(--secundario);
   font-size: 0.9375rem;

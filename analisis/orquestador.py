@@ -4,6 +4,11 @@ Primero busca un resultado vigente en la caché. Si no hay, sigue el enlace, cor
 heurísticas, busca la edad, consulta las fuentes externas y pasa las señales al motor.
 El resultado se guarda en la caché y cada consulta deja su fila en `Analisis`.
 
+Además del nivel, cada análisis guarda su estado (`motor.estado`): cómo terminó el
+intento de abrir el enlace, si lleva a contenido de terceros y si alguna fuente no
+respondió. Sin evidencia de riesgo, un dominio que no existe o un grupo de Telegram que
+no se puede ver quedan sin nivel.
+
 Hoy todo corre dentro de la solicitud, como en Render, donde Celery está en modo eager.
 Los tiempos están acotados por cada paso: 10 s el enlace, 5 s la edad y 6 s las fuentes.
 """
@@ -15,12 +20,21 @@ from urllib.parse import unquote
 
 from django.utils import timezone
 
-from analisis.destino import seguir_enlace
+from analisis.destino import Destino, seguir_enlace
 from analisis.edad import edad_en_dias, es_web_propia
-from analisis.heuristicas import HEURISTICAS, detectar_senales, marca_imitada
+from analisis.heuristicas import (
+    HEURISTICAS,
+    contexto_de,
+    detectar_senales,
+    marca_en_ruta,
+    marca_en_usuario,
+    marca_imitada,
+)
 from analisis.huella import patron_de_ruta
 from analisis.models import Analisis
 from analisis.normalizacion import EnlaceNormalizado, URLInvalida, normalizar
+from analisis.pagina import RevisionPagina, revisar_pagina, terminos_de_marcas
+from analisis.plataformas import TIPOS_DE_TERCEROS, Recurso, nombre_de
 from catalogo.models import DominioOficial
 from core.resultados import leer_resultado
 from inteligencia.fuentes import (
@@ -36,9 +50,11 @@ from inteligencia.fuentes import (
     leer_detalles,
     resumir,
 )
+from motor import estado as acc
 from motor import modalidades, reputacion
 from motor.cache import descartar_resultado, guardar_resultado
-from motor.explicacion import Recorrido, explicar
+from motor.estado import Estado, estado_de_enlace, nivel_visible
+from motor.explicacion import Recorrido, RecursoAjeno, explicar
 from motor.riesgo import (
     Nivel,
     Senales,
@@ -56,6 +72,8 @@ MAX_SIMULTANEOS = 2
 # El servicio no falló: se acabaron las consultas que permite, las suyas o las nuestras.
 MOTIVOS_DE_CUPO = frozenset({MOTIVO_CUOTA, MOTIVO_PRESUPUESTO})
 ESPERA_DE_TURNO_SEGUNDOS = 3
+# Con estos accesos el nombre no llevó a ninguna web: no pasa a la reputación propia.
+ACCESOS_SIN_WEB = frozenset({acc.DOMINIO_INEXISTENTE, acc.SIN_DIRECCION, acc.DNS_TEMPORAL})
 
 _turnos = threading.BoundedSemaphore(MAX_SIMULTANEOS)
 
@@ -78,7 +96,7 @@ def analizar_enlace(enlace: EnlaceNormalizado, departamento: str = "") -> Analis
                 departamento=departamento,
             )
         except (ValueError, TypeError, KeyError):
-            # Entrada dañada: se descarta y se calcula de nuevo.
+            # Entrada dañada, o anterior a los estados: se descarta y se calcula de nuevo.
             descartar_resultado(enlace.url, reglas.numero)
 
     if not _turnos.acquire(timeout=ESPERA_DE_TURNO_SEGUNDOS):
@@ -99,27 +117,60 @@ def senales_de(analisis: Analisis) -> Senales:
     return _senales(analisis.senales)
 
 
+def recurso_de(contenido: dict) -> RecursoAjeno | None:
+    """El recurso de terceros guardado en `Analisis.contenido`, como lo pide la explicación."""
+    if not isinstance(contenido, dict):
+        return None
+    nombre = nombre_de(contenido.get("plataforma") or "")
+    tipo = contenido.get("recurso") or ""
+    if not nombre or tipo not in TIPOS_DE_TERCEROS:
+        return None
+    return RecursoAjeno(nombre, tipo)
+
+
 def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredicto, dict]:
     destino = seguir_enlace(enlace.url_con_parametros)
     final = _enlace_final(destino.url)
     marcas = _dominios_oficiales()
     oficiales = tuple(marcas)
-    encontradas = set(detectar_senales(enlace, oficiales))
-    if final is not None:
-        encontradas.update(detectar_senales(final, oficiales))
-    dominio = final.dominio if final is not None else enlace.dominio
-    imitado = marca_imitada(dominio, oficiales) or marca_imitada(enlace.dominio, oficiales)
+    vista = final or enlace
+    recurso_enlace = _recurso(enlace)
+    recurso = (_recurso(final) if final is not None else None) or recurso_enlace
+    if recurso is not None and not recurso.de_terceros and recurso_enlace is not None:
+        # El grupo que pegó la persona redirigió a la portada: el recurso es el grupo.
+        recurso = recurso_enlace if recurso_enlace.de_terceros else recurso
+    terceros = recurso is not None and recurso.de_terceros
+    pagina = _revisar(destino, final, marcas)
+
+    if final is not None and final.url == enlace.url:
+        # Sin redirecciones la página es la del enlace pegado: una sola pasada basta.
+        encontradas = set(detectar_senales(enlace, oficiales, pagina))
+    else:
+        encontradas = set(detectar_senales(enlace, oficiales))
+        if final is not None:
+            encontradas.update(detectar_senales(final, oficiales, pagina))
+    dominio = vista.dominio
+    imitado = (
+        marca_imitada(dominio, oficiales)
+        or marca_imitada(enlace.dominio, oficiales)
+        or marca_en_usuario(enlace.original, oficiales)
+        or _marca_en_ruta(encontradas, [enlace, *([final] if final else [])], oficiales)
+    )
+    marca_suplantada = marcas.get(imitado, "")
+    if not marca_suplantada and "formulario_imita_marca" in encontradas and pagina:
+        marca_suplantada = pagina.marca_que_imita
     vistas = [enlace] + ([final] if final is not None else [])
     modalidad = modalidades.detectar(
         [f"{vista.dominio} {unquote(vista.ruta)}" for vista in vistas], dominio, oficiales
     )
     dominio_origen = enlace.dominio if dominio != enlace.dominio else ""
 
-    # A las fuentes va la dirección de destino sin parámetros de rastreo.
+    # A las fuentes va la dirección de destino sin parámetros de rastreo. En contenido de
+    # terceros no se consulta la web: la fama de Telegram no es la del grupo.
     activas = fuentes_activas()
-    web = dominio if es_web_propia(dominio) else ""
-    respuestas = consultar_fuentes(activas, (final or enlace).url, web=web)
-    edad = edad_en_dias([enlace.dominio, dominio])
+    web = dominio if es_web_propia(dominio) and not terceros else ""
+    respuestas = consultar_fuentes(activas, vista.url, web=web)
+    edad = edad_en_dias(_dominios_con_edad(enlace, recurso_enlace, final, recurso, terceros))
     # Solo la edad del registro público entra a la reputación propia.
     edad_registro = edad
     if edad is None and web:
@@ -153,21 +204,43 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         confirmado_por_analista=reputacion.confirmado(
             (enlace.url, final.url if final else ""), dominio
         ),
+        contenido_de_terceros=terceros,
     )
     veredicto = calcular(senales, reglas)
-    reputacion.registrar(
-        (final or enlace).url, dominio, heuristicas, senales.marca, edad_registro
-    )
+    incompleto = any(fuente["estado"] == "fallo" for fuente in fuentes)
+    estado = estado_de_enlace(destino.acceso, contenido_de_terceros=terceros, incompleto=incompleto)
+    nivel = nivel_visible(estado, veredicto)
+    if destino.acceso not in ACCESOS_SIN_WEB:
+        # Un nombre que no lleva a ninguna web no tiene reputación que sumar.
+        reputacion.registrar(
+            vista.url, dominio, heuristicas, senales.marca, edad_registro,
+            solo_direccion=terceros,
+        )
     redirecciones = destino.saltos if final is not None else None
+    # Solo códigos: ni el nombre del grupo, ni el texto de la página, ni datos personales.
+    contenido = {
+        "acceso": destino.acceso,
+        "codigo_http": destino.codigo_http,
+        "plataforma": recurso.clave if recurso else "",
+        "recurso": recurso.tipo if recurso else "",
+        "pagina": list(pagina.codigos) if pagina else [],
+    }
     explicacion = explicar(
-        veredicto, dominio, Recorrido(redirecciones, dominio_origen), estados_de(fuentes)
+        veredicto, dominio, Recorrido(redirecciones, dominio_origen), estados_de(fuentes),
+        estado=estado, acceso=destino.acceso, recurso=recurso_de(contenido),
+        pagina=tuple(contenido["pagina"]),
     )
     fecha = timezone.now()
     # Lo que contó cada fuente va aparte, a la caché técnica: dura un día y nunca llega
     # a `Analisis` ni a la caché de resultados.
     guardar_detalles(_consulta_de_detalles(fecha, dominio), activas, respuestas)
     datos = {
+        # El nivel del motor, para comprobar la entrada al leerla. El que se muestra es
+        # «nivel_visible», que puede faltar.
         "nivel": int(veredicto.nivel),
+        "nivel_visible": int(nivel) if nivel is not None else None,
+        "estado": estado.value,
+        "contenido": contenido,
         "puntaje": veredicto.puntaje,
         "cobertura": veredicto.cobertura,
         "reglas": list(veredicto.reglas),
@@ -177,13 +250,60 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         "dominio": dominio,
         "dominio_origen": dominio_origen,
         "redirecciones": redirecciones,
-        "marca_suplantada": marcas.get(imitado, ""),
+        "marca_suplantada": marca_suplantada,
         "modalidad": modalidad,
         "motivos": list(explicacion.motivos),
         "acciones": list(explicacion.acciones),
         "fecha": fecha.isoformat(),
     }
     return veredicto, datos
+
+
+def _recurso(enlace: EnlaceNormalizado) -> Recurso | None:
+    return contexto_de(enlace).recurso
+
+
+def _revisar(
+    destino: Destino, final: EnlaceNormalizado | None, marcas: dict[str, str]
+) -> RevisionPagina | None:
+    """Lo que se ve en la página final. None si no llegó una página HTML que leer."""
+    if final is None or not destino.html:
+        return None
+    return revisar_pagina(destino.html, destino.url, terminos_de_marcas(marcas))
+
+
+def _marca_en_ruta(
+    encontradas: set[str], enlaces: list[EnlaceNormalizado], oficiales: tuple[str, ...]
+) -> str:
+    """El dominio oficial cuya marca aparece en la ruta, si esa señal se encontró."""
+    if "marca_en_ruta" not in encontradas:
+        return ""
+    for enlace in enlaces:
+        contexto = contexto_de(enlace, oficiales)
+        oficial = marca_en_ruta(contexto.dominio, contexto.texto_de_la_ruta, oficiales)
+        if oficial:
+            return oficial
+    return ""
+
+
+def _dominios_con_edad(
+    enlace: EnlaceNormalizado,
+    recurso_enlace: Recurso | None,
+    final: EnlaceNormalizado | None,
+    recurso_final: Recurso | None,
+    terceros: bool,
+) -> list[str]:
+    """Las webs cuya edad dice algo: no las plataformas donde publicó un tercero.
+
+    La edad de t.me no es la del grupo. Si una web propia redirige a un grupo, su edad sí
+    cuenta: pudo crearse ayer para esconder el destino.
+    """
+    dominios = []
+    if not (recurso_enlace and recurso_enlace.de_terceros):
+        dominios.append(enlace.dominio)
+    if final is not None and not (terceros and recurso_final and recurso_final.de_terceros):
+        dominios.append(final.dominio)
+    return dominios
 
 
 def _dominios_oficiales() -> dict[str, str]:
@@ -233,13 +353,20 @@ def _veredicto(datos: dict) -> Veredicto:
     """Recalcula el veredicto de una entrada de la caché y comprueba que coincide.
 
     Con las mismas señales y la misma versión el motor da el mismo resultado. Si no
-    coincide, la entrada está dañada.
+    coincide, la entrada está dañada. Una entrada sin «estado» es anterior a los estados
+    y tampoco se usa: lanza KeyError.
     """
     veredicto = calcular(_senales(datos["senales"]), version(datos["version"]))
     if veredicto.version != datos["version"]:
         raise ValueError("La versión de reglas de la entrada no existe")
     if (int(veredicto.nivel), veredicto.puntaje) != (datos["nivel"], datos["puntaje"]):
         raise ValueError("La entrada de la caché no coincide con sus señales")
+    estado = Estado(datos["estado"])
+    if not isinstance(datos["contenido"], dict):
+        raise TypeError("El contenido de la entrada no es un diccionario")
+    nivel = nivel_visible(estado, veredicto)
+    if datos["nivel_visible"] != (int(nivel) if nivel is not None else None):
+        raise ValueError("El nivel visible de la entrada no coincide con su estado")
     datetime.fromisoformat(datos["fecha"])
     estados_de(datos["fuentes"])
     return veredicto
@@ -253,15 +380,18 @@ def _registrar(
     reglas: VersionReglas,
     departamento: str = "",
 ) -> Analisis:
+    nivel = datos["nivel_visible"]
     return Analisis.objects.create(
         fecha_analisis=datetime.fromisoformat(datos["fecha"]),
         tipo_entrada=Analisis.Tipo.ENLACE,
         dominio=datos["dominio"],
         dominio_origen=datos["dominio_origen"],
         redirecciones=datos["redirecciones"],
-        # El modelo la borra si el nivel es menor que Peligroso.
-        url=enlace.url if veredicto.nivel >= Nivel.PELIGROSO else "",
-        nivel=int(veredicto.nivel),
+        # El modelo la borra si el nivel es menor que Peligroso o no hay nivel.
+        url=enlace.url if nivel is not None and nivel >= Nivel.PELIGROSO else "",
+        nivel=nivel,
+        estado=datos["estado"],
+        contenido=datos["contenido"],
         puntaje=veredicto.puntaje,
         cobertura=veredicto.cobertura,
         version_reglas=veredicto.version,

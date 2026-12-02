@@ -42,7 +42,8 @@ uno tiene una tabla con los mismos números.
 <h2 class="visually-hidden">Resumen del período</h2>
 <dl class="cifras">
   <div class="cifra"><dt>Análisis</dt><dd>{{ resumen.total }}<span class="cifra-nota">{{ resumen.dominios }} webs distintas</span></dd></div>
-  <div class="cifra"><dt>Peligroso o más</dt><dd class="nivel-2">{{ resumen.riesgosos }}<span class="cifra-nota">{{ resumen.porcentaje_riesgosos }} % del total</span></dd></div>
+  <div class="cifra"><dt>Peligroso o más</dt><dd class="nivel-2">{{ resumen.riesgosos }}<span class="cifra-nota">{{ resumen.porcentaje_riesgosos }} % de los que tienen nivel</span></dd></div>
+  <div class="cifra"><dt>Sin nivel</dt><dd>{{ resumen.sin_nivel }}<span class="cifra-nota">{% for fila in resumen.sin_nivel_por_estado %}{{ fila.texto }}: {{ fila.cantidad }}{% if not forloop.last %}; {% endif %}{% empty %}Ninguno{% endfor %}</span></dd></div>
   <div class="cifra"><dt>Desde la caché</dt><dd>{{ resumen.porcentaje_cache }} %<span class="cifra-nota">{{ resumen.desde_cache }} sin consultar de nuevo</span></dd></div>
   <div class="cifra"><dt>Puntaje promedio</dt><dd>{{ resumen.puntaje_promedio }}<span class="cifra-nota">de 0 a 100</span></dd></div>
   <div class="cifra"><dt>Cobertura promedio</dt><dd>{{ resumen.cobertura_promedio }} %<span class="cifra-nota">Seguro exige 70 % o más</span></dd></div>

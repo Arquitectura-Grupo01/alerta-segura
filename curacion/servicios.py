@@ -162,7 +162,9 @@ def cola():
     reportes = ReporteDesacuerdo.objects.filter(estado=ReporteDesacuerdo.Estado.PENDIENTE)
     for fila in reportes.values("analisis__dominio", "analisis__nivel", "fecha", "tipo"):
         caso = _caso(casos, fila["analisis__dominio"], fila["fecha"])
-        caso["nivel"] = max(caso["nivel"], fila["analisis__nivel"])
+        # Un análisis sin nivel no sube el del caso.
+        if fila["analisis__nivel"] is not None:
+            caso["nivel"] = max(caso["nivel"], fila["analisis__nivel"])
         caso["reportes"] += 1
         caso[fila["tipo"]] += 1
     solicitudes = SolicitudRevision.objects.filter(estado=SolicitudRevision.Estado.PENDIENTE)

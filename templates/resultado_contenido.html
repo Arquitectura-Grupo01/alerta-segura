@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %}{{ nivel.texto }}. Resultado del análisis en Alerta Segura{% endblock %}
+{% block titulo %}{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}. Resultado del análisis en Alerta Segura{% endblock %}
 {% block cabeza %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block contenido %}
@@ -13,20 +13,23 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
 <section class="pagina-resultado" aria-labelledby="resultado-nivel">
   <div class="contenedor">
     <p class="resultado-contexto">Resultado del análisis</p>
-    <article class="resultado resultado-principal nivel-{{ nivel.clave }}">
+    {# Sin nivel (motor.estado): la cabecera dice qué pasó, sin color ni ícono de riesgo. #}
+    <article class="resultado resultado-principal nivel-{{ clave }}">
       <div class="resultado-nivel">
-        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ nivel.clave }}"/></svg>
-        <h1 class="resultado-palabra" id="resultado-nivel">{{ nivel.texto }}</h1>
+        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ clave }}"/></svg>
+        <h1 class="resultado-palabra" id="resultado-nivel">{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}</h1>
         <p class="resultado-dominio resultado-tipo"><span class="oculto">Qué revisamos: </span>{{ tipo }}</p>
       </div>
       <div class="resultado-cuerpo">
         <p class="resultado-titular">{{ explicacion.titular }}</p>
         {% if explicacion.aclaracion %}<p class="resultado-aclaracion">{{ explicacion.aclaracion }}</p>{% endif %}
+        {% if explicacion.motivos %}
         <h2 class="resultado-titulo">Por qué</h2>
         <ul class="motivos">
           {% for motivo in explicacion.motivos %}<li>{{ motivo }}</li>
           {% endfor %}
         </ul>
+        {% endif %}
         <h2 class="resultado-titulo resultado-titulo-accion">Qué hacer</h2>
         <ol class="acciones">
           {% for accion in explicacion.acciones %}<li>{{ accion }}</li>
@@ -69,12 +72,13 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
           <ul class="contenido-enlaces">
             {% for enlace in enlaces %}
             <li class="nivel-{{ enlace.nivel_clave }}">
-              <span class="contenido-enlace-nivel"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="#i-{{ enlace.nivel_clave }}"/></svg>{{ enlace.get_nivel_display }}</span>
+              <span class="contenido-enlace-nivel"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="#i-{{ enlace.nivel_clave }}"/></svg>{% if enlace.nivel is not None %}{{ enlace.get_nivel_display }}{% else %}{{ enlace.get_estado_display }}{% endif %}</span>
               <span class="contenido-destino mono">{{ enlace.dominio }}</span>
-              <a class="contenido-ver" href="{% url 'resultado' enlace.publico %}">Ver por qué<span class="oculto"> salió {{ enlace.get_nivel_display }} {{ enlace.dominio }}</span></a>
+              <a class="contenido-ver" href="{% url 'resultado' enlace.publico %}">Ver por qué<span class="oculto"> salió {% if enlace.nivel is not None %}{{ enlace.get_nivel_display }}{% else %}{{ enlace.get_estado_display }}{% endif %} {{ enlace.dominio }}</span></a>
             </li>
             {% endfor %}
           </ul>
+          {% if enlace_limpio_en_riesgo %}<p class="contenido-nota">Un enlace limpio no hace confiable este mensaje. La estafa está en lo que te pide.</p>{% endif %}
         </div>
         {% endif %}
 
@@ -86,13 +90,18 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             <div><dt>{{ termino }}<span class="detalle-nota">{{ nota }}</span></dt><dd>{{ valor }}</dd></div>
             {% endfor %}
             {% if modelo.nombre and modelo.estado == "ok" %}
+            {% if es_texto %}
+            <div><dt>Modelo que revisó el mensaje<span class="detalle-nota">Corre en nuestro servidor. El mensaje no sale a otra empresa.</span></dt><dd class="mono">{{ modelo.nombre }}, {{ modelo.segundos }} s</dd></div>
+            {% else %}
             <div><dt>Modelo que leyó la imagen<span class="detalle-nota">Corre en nuestro servidor. La imagen no sale a otra empresa.</span></dt><dd class="mono">{{ modelo.nombre }}, {{ modelo.segundos }} s</dd></div>
             {% endif %}
+            {% endif %}
+            {% if not explicacion.calculo and fecha %}<div><dt>Fecha del análisis<span class="detalle-nota">Un enlace puede cambiar después de esta fecha.</span></dt><dd>{{ fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>{% endif %}
           </dl>
           {% if citas %}
           <div class="detalle-senales">
             <h3 class="detalle-subtitulo">Lo que marcó la revisión automática</h3>
-            <p class="detalle-fuentes-nota">Son sospechas, no pruebas. Lo que va entre comillas está escrito en la imagen. Tapamos los datos personales.</p>
+            <p class="detalle-fuentes-nota">Son sospechas, no pruebas. Lo que va entre comillas está escrito {% if es_texto %}en el mensaje{% else %}en la imagen{% endif %}. Tapamos los datos personales.</p>
             <ul>
               {% for cita in citas %}<li><b>{{ cita.nombre }}.</b> {% if cita.citado %}«{{ cita.evidencia }}»{% else %}{{ cita.evidencia }}{% endif %}</li>
               {% endfor %}
@@ -101,11 +110,13 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
           {% endif %}
           {% if extracto %}
           <div class="detalle-senales">
-            <h3 class="detalle-subtitulo">Texto que leímos en la imagen</h3>
+            <h3 class="detalle-subtitulo">{% if es_texto %}Texto que revisamos{% else %}Texto que leímos en la imagen{% endif %}</h3>
             <p class="detalle-fuentes-nota">Con los datos personales tapados. No lo guardamos: se borra en un día.</p>
             <p class="contenido-extracto">{{ extracto }}</p>
           </div>
           {% endif %}
+          {% if explicacion.calculo %}
+          {# Sin nivel no hay cálculo que mostrar: la fecha va con lo que se revisó. #}
           <h3 class="detalle-subtitulo detalle-seccion">Cómo llegamos al resultado</h3>
           <dl class="detalle-lista">
             {% for termino, valor, nota in explicacion.calculo %}
@@ -113,6 +124,7 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             {% endfor %}
             {% if fecha %}<div><dt>Fecha del análisis<span class="detalle-nota">Un enlace puede cambiar después de esta fecha.</span></dt><dd>{{ fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>{% endif %}
           </dl>
+          {% endif %}
         </details>
       </div>
     </article>

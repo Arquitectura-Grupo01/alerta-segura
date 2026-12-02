@@ -28,19 +28,23 @@ def registrar(
     heuristicas: tuple[str, ...],
     marca: int | None,
     edad_registro: int | None,
+    *,
+    solo_direccion: bool = False,
 ) -> None:
     """Suma un análisis a la web y a la dirección.
 
     `edad_registro` es la edad según RDAP; si vino de una fuente externa, va None. Si la
     base falla, el análisis sigue: la reputación es un registro, no parte del resultado.
+    `solo_direccion` es para un recurso de terceros, como un grupo de Telegram: lo que
+    tiene ese grupo no se anota a la web de Telegram.
     """
     try:
-        _registrar(url, dominio, heuristicas, marca, edad_registro)
+        _registrar(url, dominio, heuristicas, marca, edad_registro, solo_direccion)
     except DatabaseError as error:
         logger.warning("No se registró la reputación: %s", type(error).__name__)
 
 
-def _registrar(url, dominio, heuristicas, marca, edad_registro) -> None:
+def _registrar(url, dominio, heuristicas, marca, edad_registro, solo_direccion=False) -> None:
     hoy = timezone.now()
     fecha_local = timezone.localdate(hoy)
     registrado = (
@@ -48,8 +52,11 @@ def _registrar(url, dominio, heuristicas, marca, edad_registro) -> None:
         if edad_registro is not None
         else None
     )
+    filas = [(Reputacion.Tipo.URL, huella(url))]
+    if not solo_direccion:
+        filas.insert(0, (Reputacion.Tipo.DOMINIO, dominio))
     with transaction.atomic():
-        for tipo, clave in ((Reputacion.Tipo.DOMINIO, dominio), (Reputacion.Tipo.URL, huella(url))):
+        for tipo, clave in filas:
             fila, _ = Reputacion.objects.select_for_update().get_or_create(
                 tipo=tipo, clave=clave, defaults={"dominio": dominio, "primera_vez": hoy}
             )

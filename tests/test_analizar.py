@@ -238,9 +238,16 @@ def test_un_acortador_que_lleva_a_una_web_de_3_dias(client, monkeypatch):
     assert ("rdap.registro-ly.example", "/domain/bit.ly", "") not in pedidas
 
 
-def test_si_no_se_puede_seguir_el_enlace_el_detalle_lo_dice(client):
+def test_si_no_se_puede_seguir_el_enlace_el_detalle_lo_dice(client, monkeypatch):
+    monkeypatch.setattr(
+        destino,
+        "pedir_url",
+        lambda url, **opciones: net.RespuestaSegura(net.RESULTADO_ERROR_DE_RED),
+    )
     html = _analizar(client, ENLACE_TEN_CUIDADO).content.decode()
     assert f"<dd>{SIN_DESTINO}</dd>" in html
+    # Sin evidencia de riesgo, una web que no responde no recibe nivel.
+    assert 'id="resultado-nivel">Sin acceso a la página</h1>' in html
     assert '<span class="oculto">Web que abre el enlace: </span>ejemplo.com</p>' in html
     # Lo que no se pudo saber va en el detalle, no entre los motivos.
     assert "No sabemos cuándo se creó la web." not in html

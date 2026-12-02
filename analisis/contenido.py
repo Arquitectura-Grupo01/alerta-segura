@@ -1,16 +1,28 @@
 """Orquestador de capturas, códigos QR y textos (tareas 42, 43, 44 y 51).
 
 Una imagen pasa por tres lecturas independientes: zxing-cpp decodifica sus QR, el modelo
-local transcribe su texto y marca indicadores, y las reglas propias del texto buscan las
-frases de estafa. Los enlaces salen del QR o de la transcripción con reglas propias, nunca
-de lo que el modelo diga que son enlaces, y cada uno pasa por el análisis de enlaces
-completo, con su caché. El nivel final es el más alto entre el del texto y el de cada
-enlace.
+local transcribe su texto, dice qué muestra y marca indicadores, y las reglas propias del
+texto buscan las frases de estafa. Los enlaces salen del QR o de la transcripción con
+reglas propias, nunca de lo que el modelo diga que son enlaces, y cada uno pasa por el
+análisis de enlaces completo, con su caché. Un mensaje pegado pasa por las reglas y, si no
+encontraron nada y no trae enlaces, por la revisión del modelo (`modelo.revisar_texto`).
+
+Estado y nivel (`motor.estado`). Que algo no se pueda analizar no es evidencia de riesgo:
+- Sin lectura del modelo y sin QR, la imagen queda con información insuficiente. Lo mismo
+  si el modelo dice que no se puede leer o que trae texto que no transcribió.
+- Sin evidencia de las reglas, del QR, de enlaces ni del modelo, el contenido no tiene
+  relación con estafas: una foto, un meme o un mensaje cotidiano. No recibe nivel.
+- Con evidencia, el nivel es el más alto entre el del texto y el de cada enlace. Un enlace
+  sin nivel, como un dominio que no existe, no cuenta; si ninguno tiene nivel y no hay
+  otra evidencia, el contenido toma el estado de su enlace.
+El modelo nunca baja un nivel ni descarta lo que encontraron las reglas, un QR o un enlace:
+lo que diga de la imagen solo sirve cuando no hay nada de eso.
 
 Qué se guarda: una fila de `Analisis` con códigos y cantidades, la huella del texto
-enmascarado y los enlaces como filas propias con `origen`. La imagen y el texto no se
-guardan. Lo que la página muestra y puede tener datos (citas de la imagen y lo que trae
-un QR, ya enmascarados) vive 24 h en la caché técnica, como el detalle de las fuentes.
+enmascarado si el resultado tiene nivel, y los enlaces como filas propias con `origen`.
+La imagen y el texto no se guardan. Lo que la página muestra y puede tener datos (citas de
+la imagen y lo que trae un QR, ya enmascarados) vive 24 h en la caché técnica, como el
+detalle de las fuentes.
 """
 
 import logging
@@ -31,13 +43,13 @@ from analisis.texto import ResultadoTexto, analizar_texto, extraer_enlaces
 from catalogo.models import DominioOficial
 from core.enmascarado import enmascarar
 from motor.contenido import Contenido, EnlaceVisto
+from motor.estado import ESTADOS_CON_NIVEL, Estado, nivel_visible
 from motor.riesgo import (
     Nivel,
     Senales,
     Veredicto,
     VersionReglas,
     calcular,
-    nivel_de_contenido,
 )
 from motor.versiones import version, version_activa
 
@@ -50,6 +62,9 @@ MAXIMO_ENLACES = 3
 PRESUPUESTO_ENLACES_SEGUNDOS = 30
 # Una imagen con pocas palabras y un QR es un código QR; con más, una captura que lo trae.
 PALABRAS_DE_UN_QR = 12
+# Si el modelo dice que la imagen es una foto o un meme pero transcribió esto o más, la
+# imagen no se descarta: la contradicción puede venir de una orden escondida en ella.
+PALABRAS_DE_MUCHO_TEXTO = 30
 LARGO_TEXTO = 5000
 LARGO_EXTRACTO = 600
 LARGO_QR_VISIBLE = 300
@@ -58,6 +73,19 @@ VIGENCIA_VISIBLE_SEGUNDOS = 24 * 60 * 60
 CAPTURA = Analisis.Tipo.CAPTURA
 QR = Analisis.Tipo.QR
 TEXTO = Analisis.Tipo.TEXTO
+
+# Lo que el modelo puede ver en una imagen que cuenta como evidencia de su contenido.
+# «enlace_o_qr_visible» no está: el enlace o el QR se revisan por su cuenta, y si no se
+# pudieron leer la imagen queda con información insuficiente.
+VISUALES_CON_EVIDENCIA = frozenset(
+    {"logo_o_marca", "aspecto_de_web_oficial", "comprobante_de_pago"}
+)
+# Un logo en la foto de un producto o de un letrero no es un mensaje.
+VISUALES_EN_UNA_FOTO = frozenset({"aspecto_de_web_oficial", "comprobante_de_pago"})
+# Cuando ningún enlace tiene nivel, el contenido toma el estado del que más pesa.
+PESO_DEL_ESTADO = (
+    Estado.NO_ENCONTRADO, Estado.NO_DISPONIBLE, Estado.INACCESIBLE, Estado.INSUFICIENTE,
+)
 
 
 def analizar_imagen(datos: bytes, departamento: str = "") -> Analisis:
@@ -90,11 +118,24 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
     marcas = marcas_del_catalogo()
     reglas = analizar_texto(texto, marcas) if texto.strip() else None
     direcciones = list(dict.fromkeys([*enlaces_qr, *(extraer_enlaces(texto) if texto else ())]))
+    if (
+        tipo == TEXTO
+        and not direcciones
+        and not hallazgos_de_reglas(reglas)
+        and modelo.vale_revisar_texto(texto)
+        and modelo.habilitado()
+    ):
+        # Las reglas no vieron nada: el modelo puede sumar sospechas con su cita, nunca
+        # quitar lo que vieron las reglas.
+        revision = modelo.revisar_texto(texto)
     hijos, sin_analizar = _analizar_enlaces(direcciones, inicio, departamento)
-    marcas_vistas, valor_marca = _marcas(reglas, revision, marcas, hijos)
+    marcas_vistas, valor_marca, marca_del_modelo = _marcas(reglas, revision, marcas, hijos)
 
     senales = _senales(tipo, reglas, revision, valor_marca)
-    aporte = revision.aporte if revision is not None else 0
+    estado, evidencia = _estado(
+        tipo, texto, reglas, revision, codigos, direcciones, hijos, sin_analizar,
+        valor_marca, marca_del_modelo,
+    )
     contenido = {
         "tipo": tipo,
         "hay_texto": reglas is not None,
@@ -102,29 +143,33 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
         "patrones": list(reglas.patrones) if reglas else [],
         "marcas": marcas_vistas,
         "constancia_de_pago": bool(reglas and reglas.constancia_de_pago)
-        or bool(revision and "comprobante_de_pago" in revision.codigos),
+        or _comprobante_visto(revision),
         "telefonos": reglas.telefonos if reglas else 0,
         "qr": [codigo.tipo for codigo in codigos],
         "enlaces_sin_analizar": sin_analizar,
-        "aporte_modelo": aporte,
+        "aporte_modelo": _aporte(tipo, revision),
+        # El texto o la imagen traen evidencia propia: su veredicto cuenta para el nivel.
+        "evidencia": evidencia,
         "modelo": _resumen_modelo(revision),
     }
     senales_guardadas = asdict(senales) if senales else {}
-    enlaces = tuple((Nivel(hijo.nivel), hijo.puntaje) for hijo in hijos)
+    enlaces = tuple((_nivel_del_enlace(hijo), hijo.puntaje) for hijo in hijos)
     # El nivel se calcula antes de crear la fila: las campañas leen el nivel al guardarla.
-    nivel, propio = _nivel(senales_guardadas, contenido, enlaces, reglas_activas)
+    nivel, propio = _nivel(estado, senales_guardadas, contenido, enlaces, reglas_activas)
     with transaction.atomic():
         padre = Analisis.objects.create(
             tipo_entrada=tipo,
-            dominio=max(hijos, key=lambda hijo: hijo.nivel).dominio if hijos else "",
-            nivel=int(nivel),
+            dominio=max(hijos, key=_peso_del_enlace).dominio if hijos else "",
+            nivel=None if nivel is None else int(nivel),
+            estado=estado.value,
             puntaje=max([propio.puntaje if propio else 0, *(puntaje for _, puntaje in enlaces)]),
             cobertura=propio.cobertura if propio else 0,
             version_reglas=reglas_activas.numero,
             departamento=departamento,
             senales=senales_guardadas,
             reglas=list(propio.reglas) if propio else [],
-            huella=simhash(texto) if texto else None,
+            # Sin nivel no hay campaña que agrupar: la huella no se guarda.
+            huella=simhash(texto) if texto and nivel is not None else None,
             marca_suplantada=marcas_vistas[0] if valor_marca == 60 and marcas_vistas else "",
             contenido=contenido,
         )
@@ -134,40 +179,165 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
     return padre
 
 
-def veredicto_de(analisis: Analisis) -> tuple[Nivel, Veredicto | None]:
+def veredicto_de(analisis: Analisis) -> tuple[Nivel | None, Veredicto | None]:
     """Recalcula el nivel de un contenido guardado. Con lo mismo da lo mismo."""
-    enlaces = tuple((Nivel(hijo.nivel), hijo.puntaje) for hijo in analisis.enlaces.all())
+    enlaces = tuple(
+        (_nivel_del_enlace(hijo), hijo.puntaje) for hijo in analisis.enlaces.all()
+    )
     return _nivel(
-        analisis.senales, analisis.contenido, enlaces, version(analisis.version_reglas)
+        analisis.estado,
+        analisis.senales,
+        analisis.contenido,
+        enlaces,
+        version(analisis.version_reglas),
     )
 
 
 def _nivel(
+    estado: Estado | str,
     senales: dict,
     contenido: dict,
-    enlaces: tuple[tuple[Nivel, int], ...],
+    enlaces: tuple[tuple[Nivel | None, int], ...],
     reglas: VersionReglas,
-) -> tuple[Nivel, Veredicto | None]:
-    """Nivel de un contenido con sus enlaces.
+) -> tuple[Nivel | None, Veredicto | None]:
+    """Nivel visible de un contenido con sus enlaces. None si el estado no permite darlo.
 
-    Sin texto que evaluar, el nivel sale solo de sus enlaces. Sin texto ni enlaces no hay
-    nada que pruebe que es seguro: queda en Ten cuidado. Un enlace que no se pudo
-    revisar tampoco deja que el resultado sea Seguro.
+    El texto cuenta solo si trae evidencia propia; si no, su «Ten cuidado» por falta de
+    información no es evidencia de riesgo (`motor.estado.nivel_visible`). Un enlace sin
+    nivel no cuenta. Si nada da nivel, queda en Ten cuidado: un QR de pago o un logo sin
+    texto que leer no prueban que sea seguro. Un enlace que no se pudo revisar tampoco
+    deja que el resultado sea Seguro.
     """
     propio = None
     if senales:
         propio = calcular(
             Senales(**senales), reglas, aporte_modelo=contenido.get("aporte_modelo", 0)
         )
-    if propio is None and not enlaces:
-        return Nivel.TEN_CUIDADO, None
-    if propio is None:
-        nivel = max(nivel for nivel, _ in enlaces)
-    else:
-        nivel, _ = nivel_de_contenido(propio, enlaces)
+    if Estado(estado) not in ESTADOS_CON_NIVEL:
+        return None, propio
+    niveles = [nivel for nivel, _ in enlaces if nivel is not None]
+    if propio is not None:
+        # Un análisis guardado antes de que existiera «evidencia» contaba siempre el texto.
+        del_texto = Estado.COMPLETO if contenido.get("evidencia", True) else Estado.IRRELEVANTE
+        nivel_texto = nivel_visible(del_texto, propio)
+        if nivel_texto is not None:
+            niveles.append(nivel_texto)
+    nivel = max(niveles, default=Nivel.TEN_CUIDADO)
     if contenido.get("enlaces_sin_analizar"):
         nivel = max(nivel, Nivel.TEN_CUIDADO)
     return Nivel(nivel), propio
+
+
+def hallazgos_de_reglas(reglas: ResultadoTexto | None) -> bool:
+    """Las reglas del texto encontraron algo. Un teléfono solo no es un hallazgo."""
+    return bool(
+        reglas
+        and (
+            reglas.categorias
+            or reglas.patrones
+            or reglas.marca is not None
+            or reglas.constancia_de_pago
+            or reglas.instrucciones_ocultas
+        )
+    )
+
+
+def _evidencia_del_modelo(tipo: str, revision: modelo.Revision | None) -> bool:
+    """El modelo vio algo del contenido que suele usar una estafa.
+
+    En un mensaje pegado solo valen los indicadores con su cita. En una imagen además lo
+    visual y su opinión alta o media; si el modelo la llama foto o meme, un logo no basta.
+    """
+    if revision is None or revision.estado != modelo.OK:
+        return False
+    codigos = set(revision.codigos)
+    citados = bool(codigos & set(modelo.INDICADORES_DE_TEXTO))
+    if tipo == TEXTO:
+        return citados
+    en_una_foto = revision.tipo in modelo.TIPOS_SIN_RELACION
+    visuales = VISUALES_EN_UNA_FOTO if en_una_foto else VISUALES_CON_EVIDENCIA
+    return bool(
+        citados
+        or codigos & visuales
+        or revision.tipo == "comprobante"
+        or revision.riesgo in ("alto", "medio")
+    )
+
+
+def _estado(
+    tipo, texto, reglas, revision, codigos, direcciones, hijos, sin_analizar,
+    valor_marca, marca_del_modelo,
+) -> tuple[Estado, bool]:
+    """Qué se pudo analizar y si el contenido trae evidencia propia."""
+    leida = revision is not None and revision.estado == modelo.OK
+    clase = revision.tipo if leida else ""
+    en_una_foto = clase in modelo.TIPOS_SIN_RELACION
+    marca = valor_marca is not None and not (marca_del_modelo and en_una_foto)
+    evidencia = hallazgos_de_reglas(reglas) or marca or _evidencia_del_modelo(tipo, revision)
+    if tipo != TEXTO and not leida and not codigos:
+        # Sin el modelo no hay transcripción ni enlaces: no hay nada que decir de la imagen.
+        return Estado.INSUFICIENTE, False
+    if not (evidencia or codigos or direcciones or sin_analizar):
+        if tipo == TEXTO:
+            return Estado.IRRELEVANTE, False
+        if _no_se_leyo(clase, texto, revision):
+            return Estado.INSUFICIENTE, False
+        if en_una_foto and modelo.palabras(texto) >= PALABRAS_DE_MUCHO_TEXTO:
+            # Una «foto» con un texto largo: no se descarta, se evalúa ese texto.
+            return Estado.PARCIAL, True
+        return Estado.IRRELEVANTE, False
+    sin_veredicto = any(codigo.tipo != qr.ENLACE for codigo in codigos) or (
+        evidencia and reglas is None
+    )
+    if (
+        hijos
+        and not evidencia
+        and not sin_veredicto
+        and not sin_analizar
+        and all(hijo.nivel is None for hijo in hijos)
+    ):
+        return _estado_de_los_enlaces(hijos), False
+    incompleto = bool(sin_analizar) or (tipo != TEXTO and (not leida or clase == "ilegible"))
+    return (Estado.PARCIAL if incompleto else Estado.COMPLETO), evidencia
+
+
+def _no_se_leyo(clase: str, texto: str, revision: modelo.Revision | None) -> bool:
+    """El modelo dice que la imagen trae algo que no pudo leer, o que es ilegible."""
+    if clase == "ilegible" or clase == "codigo_qr":
+        return True
+    if clase in modelo.TIPOS_CON_TEXTO and not modelo.palabras(texto):
+        return True
+    return bool(revision and "enlace_o_qr_visible" in revision.codigos)
+
+
+def _estado_de_los_enlaces(hijos: list[Analisis]) -> Estado:
+    estados = {Estado(hijo.estado) for hijo in hijos}
+    return next((estado for estado in PESO_DEL_ESTADO if estado in estados), Estado.INACCESIBLE)
+
+
+def _nivel_del_enlace(hijo: Analisis) -> Nivel | None:
+    return None if hijo.nivel is None else Nivel(hijo.nivel)
+
+
+def _peso_del_enlace(hijo: Analisis) -> int:
+    return -1 if hijo.nivel is None else hijo.nivel
+
+
+def _aporte(tipo: str, revision: modelo.Revision | None) -> int:
+    """Puntos de la opinión del modelo. En un mensaje pegado, solo con alguna cita."""
+    if revision is None:
+        return 0
+    if tipo == TEXTO and not revision.indicadores:
+        return 0
+    return revision.aporte
+
+
+def _comprobante_visto(revision: modelo.Revision | None) -> bool:
+    return bool(
+        revision
+        and revision.estado == modelo.OK
+        and ("comprobante_de_pago" in revision.codigos or revision.tipo == "comprobante")
+    )
 
 
 def contenido_para_explicar(analisis: Analisis) -> Contenido:
@@ -184,13 +354,17 @@ def contenido_para_explicar(analisis: Analisis) -> Contenido:
         constancia_de_pago=datos.get("constancia_de_pago", False),
         telefonos=datos.get("telefonos", 0),
         enlaces=tuple(
-            EnlaceVisto(hijo.dominio, Nivel(hijo.nivel)) for hijo in analisis.enlaces.all()
+            EnlaceVisto(
+                hijo.dominio, _nivel_del_enlace(hijo), hijo.estado, hijo.marca_suplantada
+            )
+            for hijo in analisis.enlaces.all()
         ),
         enlaces_sin_analizar=datos.get("enlaces_sin_analizar", 0),
         qr=tuple(datos.get("qr", ())),
         modelo=resumen.get("estado", ""),
         indicadores=tuple(resumen.get("indicadores", ())),
         riesgo_modelo=resumen.get("riesgo", ""),
+        tipo_imagen=resumen.get("tipo", ""),
     )
 
 
@@ -244,27 +418,33 @@ def _marcas(
     revision: modelo.Revision | None,
     marcas: dict[str, tuple[str, ...]],
     hijos: list[Analisis],
-) -> tuple[list[str], int | None]:
+) -> tuple[list[str], int | None, bool]:
     """Marcas del catálogo nombradas en el texto o vistas en la imagen, y su señal.
 
-    60 si alguna aparece sin ninguno de sus dominios oficiales entre los enlaces o el
-    texto; 0 si todas vienen con el suyo; None si no aparece ninguna.
+    La señal vale 60 si alguna aparece sin ninguno de sus dominios oficiales entre los
+    enlaces o el texto; 0 si todas vienen con el suyo; None si no aparece ninguna o si el
+    texto solo la nombra de pasada («fui al BCP») y no hay enlaces. El tercer valor dice
+    si alguna marca la vio solo el modelo.
     """
     vistas = list(reglas.marcas) if reglas else []
+    del_modelo = False
     if revision is not None:
         por_nombre = {nombre.casefold(): nombre for nombre in marcas}
         for crudo in revision.marcas:
             nombre = por_nombre.get(crudo.casefold())
             if nombre and nombre not in vistas:
                 vistas.append(nombre)
+                del_modelo = True
     if not vistas:
-        return [], None
+        return [], None, False
+    if reglas is not None and reglas.marca is None and not del_modelo and not hijos:
+        return vistas, None, False
     dominios = {hijo.dominio for hijo in hijos}
     con_oficial = all(_tiene_oficial(marcas[nombre], dominios) for nombre in vistas)
     # Las reglas del texto ya vieron el dominio oficial escrito en el mensaje.
     if reglas is not None and reglas.marca == 0 and set(vistas) <= set(reglas.marcas):
         con_oficial = True
-    return vistas, 0 if con_oficial else 60
+    return vistas, 0 if con_oficial else 60, del_modelo
 
 
 def _tiene_oficial(oficiales: tuple[str, ...], dominios: set[str]) -> bool:
@@ -291,6 +471,8 @@ def _senales(tipo, reglas, revision, valor_marca) -> Senales | None:
         ingenieria_social=reglas.puntaje,
         marca=valor_marca,
         credenciales_con_urgencia=reglas.credenciales_con_urgencia,
+        suplantacion_con_pedido=reglas.suplantacion_con_pedido,
+        premio_con_pedido=reglas.premio_con_pedido,
         instrucciones_ocultas=ordenes,
     )
 
@@ -303,6 +485,7 @@ def _resumen_modelo(revision: modelo.Revision | None) -> dict:
         "nombre": revision.modelo,
         "segundos": round(revision.segundos, 1),
         "riesgo": revision.riesgo if revision.estado == modelo.OK else "",
+        "tipo": revision.tipo,
         "indicadores": list(revision.codigos),
         "descartados": list(revision.descartados),
     }

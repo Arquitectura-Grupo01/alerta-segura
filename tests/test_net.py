@@ -55,10 +55,14 @@ def test_acepta_si_todas_son_publicas(monkeypatch):
 
 def test_host_que_no_resuelve(monkeypatch):
     def _falla(*a, **k):
-        raise socket.gaierror("no resuelve")
+        raise socket.gaierror(socket.EAI_NONAME, "no resuelve")
     monkeypatch.setattr(socket, "getaddrinfo", _falla)
-    with pytest.raises(DestinoBloqueado):
+    # Un nombre que no resuelve no es un destino bloqueado: lleva su propio motivo. Sigue
+    # siendo un DestinoBloqueado para quien solo necesita una IP pública.
+    with pytest.raises(net.NoResuelve) as error:
         resolver_y_validar("inexistente.example")
+    assert isinstance(error.value, DestinoBloqueado)
+    assert error.value.motivo == net.DNS_NO_EXISTE
 
 
 URLS_BLOQUEADAS = [

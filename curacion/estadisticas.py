@@ -20,6 +20,7 @@ from analisis.orquestador import estados_de
 from core.entrada import CONSULTAS_EXTERNAS_POR_HORA, presupuesto_externo_usado
 from core.models import EventoAuditoria, TipoEvento
 from inteligencia.fuentes import estado_operativo
+from motor.estado import NOMBRE_ESTADO
 from motor.modalidades import MODALIDADES
 from motor.riesgo import Nivel
 
@@ -96,36 +97,61 @@ def _porcentaje(parte: int, total: int) -> float:
 
 
 def resumen(consulta) -> dict:
+    """Totales del periodo. Lo que mide riesgo cuenta solo los análisis con nivel.
+
+    Un saludo, una foto sin relación o un dominio que no existe no tienen nivel
+    (`motor.estado`): entran al total de consultas y a `sin_nivel`, pero no bajan el
+    porcentaje de riesgosos ni el puntaje promedio.
+    """
+    con_nivel = Q(nivel__isnull=False)
     totales = consulta.aggregate(
         total=Count("id"),
+        evaluados=Count("id", filter=con_nivel),
         desde_cache=Count("id", filter=Q(desde_cache=True)),
-        dominios=Count("dominio", distinct=True),
-        puntaje=Avg("puntaje"),
-        cobertura=Avg("cobertura"),
+        dominios=Count("dominio", distinct=True, filter=con_nivel),
+        puntaje=Avg("puntaje", filter=con_nivel),
+        cobertura=Avg("cobertura", filter=con_nivel),
         **{f"nivel_{nivel.value}": Count("id", filter=Q(nivel=nivel)) for nivel in NIVELES},
     )
     total = totales["total"]
+    evaluados = totales["evaluados"]
     por_nivel = [
         {
             "nivel": nivel.value,
             "texto": nivel.texto,
             "cantidad": totales[f"nivel_{nivel.value}"],
-            "porcentaje": _porcentaje(totales[f"nivel_{nivel.value}"], total),
+            "porcentaje": _porcentaje(totales[f"nivel_{nivel.value}"], evaluados),
         }
         for nivel in NIVELES
     ]
     riesgosos = sum(fila["cantidad"] for fila in por_nivel if fila["nivel"] >= Nivel.PELIGROSO)
     return {
         "total": total,
+        "evaluados": evaluados,
+        "sin_nivel": total - evaluados,
+        "sin_nivel_por_estado": sin_nivel_por_estado(consulta),
         "dominios": totales["dominios"],
         "desde_cache": totales["desde_cache"],
         "porcentaje_cache": _porcentaje(totales["desde_cache"], total),
         "puntaje_promedio": round(totales["puntaje"] or 0, 1),
         "cobertura_promedio": round(totales["cobertura"] or 0, 1),
         "riesgosos": riesgosos,
-        "porcentaje_riesgosos": _porcentaje(riesgosos, total),
+        "porcentaje_riesgosos": _porcentaje(riesgosos, evaluados),
         "por_nivel": por_nivel,
     }
+
+
+def sin_nivel_por_estado(consulta) -> list[dict]:
+    """Análisis sin nivel agrupados por estado, del más frecuente al menos."""
+    filas = (
+        consulta.filter(nivel__isnull=True).order_by().values("estado")
+        .annotate(cantidad=Count("id")).order_by("-cantidad", "estado")
+    )
+    return [
+        {"estado": fila["estado"], "texto": NOMBRE_ESTADO.get(fila["estado"], fila["estado"]),
+         "cantidad": fila["cantidad"]}
+        for fila in filas
+    ]
 
 
 def por_dia(consulta, filtros: Filtros) -> list[dict]:
@@ -146,6 +172,8 @@ def por_dia(consulta, filtros: Filtros) -> list[dict]:
 
 
 def top_dominios(consulta, nivel_minimo: int | None = None) -> list[dict]:
+    # Un dominio que no existe o una página que no respondió no son webs consultadas.
+    consulta = consulta.filter(nivel__isnull=False)
     if nivel_minimo is not None:
         consulta = consulta.filter(nivel__gte=nivel_minimo)
     # Una captura o un texto sin enlaces no tiene web: no va en el ranking de webs.

@@ -5,13 +5,14 @@ from django.views.decorators.http import require_GET, require_POST
 from analisis import contenido as analisis_de_contenido
 from analisis.imagen import MAX_BYTES as MAX_BYTES_IMAGEN
 from analisis.imagen import VACIA, ImagenInvalida
-from analisis.models import Analisis
+from analisis.models import NIVEL_NEUTRO, Analisis
 from analisis.normalizacion import LARGO_MAXIMO, URLInvalida, normalizar
 from analisis.orquestador import (
     Ocupado,
     analizar_enlace,
     detalles_de,
     estados_de,
+    recurso_de,
     senales_de,
 )
 from catalogo.models import CanalOficial
@@ -19,6 +20,7 @@ from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
 from core.ubicacion import departamento_de
 from motor.contenido import NOMBRE_TIPO, explicar_contenido, nombres_de_indicadores
+from motor.estado import ETIQUETA, Estado, nivel_visible
 from motor.explicacion import (
     NOTA_FUENTES,
     OCUPADO,
@@ -119,7 +121,15 @@ def resultado(request, publico):
         return _resultado_de_contenido(request, analisis)
     # Con las mismas señales y la misma versión de reglas, el motor da el mismo veredicto.
     veredicto = calcular(senales_de(analisis), version(analisis.version_reglas))
+    # El estado decide si el nivel se muestra: sin evidencia, un dominio que no existe
+    # o una página que no responde no reciben nivel (motor.estado).
+    nivel = nivel_visible(analisis.estado, veredicto)
     recorrido = Recorrido(analisis.redirecciones, analisis.dominio_origen)
+    # Cómo terminó el intento de abrir el enlace y a qué plataforma lleva. Un análisis
+    # anterior a estos datos no los trae y se explica como antes.
+    contenido = analisis.contenido if isinstance(analisis.contenido, dict) else {}
+    acceso = contenido.get("acceso")
+    pagina = contenido.get("pagina")
     explicacion = explicar(
         veredicto,
         analisis.dominio,
@@ -128,18 +138,28 @@ def resultado(request, publico):
         detalles_de(analisis),
         modalidad=analisis.modalidad,
         marca=_marca(analisis.marca_suplantada),
+        estado=analisis.estado,
+        acceso=acceso if isinstance(acceso, str) else "",
+        recurso=recurso_de(contenido),
+        pagina=tuple(
+            codigo for codigo in (pagina if isinstance(pagina, list) else ())
+            if isinstance(codigo, str)
+        ),
     )
     segundos = (timezone.now() - analisis.fecha_analisis).total_seconds()
     contexto = {
         "veredicto": veredicto,
-        "nivel": veredicto.nivel,
+        "nivel": nivel,
+        "clave": _clave(nivel),
+        "etiqueta": _etiqueta(nivel, explicacion.etiqueta, analisis.estado),
         "explicacion": explicacion,
         "nota_fuentes": NOTA_FUENTES,
         "dominio": analisis.dominio,
-        "aviso": aviso_para_compartir(veredicto, analisis.dominio),
+        # Sin nivel no hay nada que avisar a un familiar.
+        "aviso": aviso_para_compartir(veredicto, analisis.dominio) if nivel is not None else "",
         "fecha": analisis.fecha_analisis,
         "hace": hace_cuanto(segundos) if analisis.desde_cache else "",
-        "mostrar_guia": veredicto.nivel >= Nivel.TEN_CUIDADO,
+        "mostrar_guia": _mostrar_guia(nivel),
         "publico": analisis.publico,
         # Tras enviar un reporte, la página agradece en lugar de mostrar otra vez las opciones.
         "reporte": _reporte_recibido(request),
@@ -151,16 +171,32 @@ def resultado(request, publico):
 
 
 def _resultado_de_contenido(request, analisis: Analisis):
-    """Resultado de una captura, un QR o un texto, con el detalle de cada enlace."""
+    """Resultado de una captura, un QR o un texto, con el detalle de cada enlace.
+
+    Sin nivel (una foto sin relación, un mensaje sin hallazgos, una imagen que no se pudo
+    leer) la página dice qué pasó, sin color de riesgo ni cálculo.
+    """
     nivel, propio = analisis_de_contenido.veredicto_de(analisis)
     contenido = analisis_de_contenido.contenido_para_explicar(analisis)
     visible = analisis_de_contenido.visible_de(analisis)
     nombres = nombres_de_indicadores()
+    explicacion = explicar_contenido(nivel, contenido, propio, analisis.estado)
     contexto = {
         "nivel": nivel,
+        "clave": _clave(nivel),
+        "etiqueta": _etiqueta(nivel, explicacion.etiqueta, analisis.estado),
         "tipo": NOMBRE_TIPO.get(contenido.tipo, ""),
-        "explicacion": explicar_contenido(nivel, contenido, propio),
-        "enlaces": analisis.enlaces.order_by("-nivel", "pk"),
+        "es_texto": contenido.tipo == Analisis.Tipo.TEXTO,
+        "explicacion": explicacion,
+        # Del nivel más alto al más bajo; los enlaces sin nivel van al final.
+        "enlaces": sorted(
+            analisis.enlaces.order_by("pk"),
+            key=lambda enlace: 0 if enlace.nivel is None else -enlace.nivel - 1,
+        ),
+        # Un enlace limpio dentro de un mensaje con riesgo: se aclara junto a su tarjeta.
+        "enlace_limpio_en_riesgo": nivel is not None
+        and nivel >= Nivel.TEN_CUIDADO
+        and analisis.enlaces.filter(nivel=Nivel.SEGURO).exists(),
         "qr": visible.get("qr", []),
         "citas": [
             {**cita, "nombre": nombres.get(cita["codigo"], "")}
@@ -169,13 +205,30 @@ def _resultado_de_contenido(request, analisis: Analisis):
         "extracto": visible.get("extracto", ""),
         "modelo": analisis.contenido.get("modelo") or {},
         "fecha": analisis.fecha_analisis,
-        "mostrar_guia": nivel >= Nivel.TEN_CUIDADO,
+        "mostrar_guia": _mostrar_guia(nivel),
         "publico": analisis.publico,
         "reporte": _reporte_recibido(request),
     }
     respuesta = render(request, "resultado_contenido.html", contexto)
     respuesta["Cache-Control"] = "no-store"
     return respuesta
+
+
+def _clave(nivel: Nivel | None) -> str:
+    """Clase CSS e ícono del resultado: el del nivel o el neutro si no hay nivel."""
+    return nivel.clave if nivel is not None else NIVEL_NEUTRO
+
+
+def _etiqueta(nivel: Nivel | None, propia: str | None, estado: str) -> str:
+    """Palabra de la cabecera sin nivel: la de la explicación o la del estado."""
+    if nivel is not None:
+        return ""
+    return propia or ETIQUETA[Estado(estado)]
+
+
+def _mostrar_guia(nivel: Nivel | None) -> bool:
+    """La guía para quien ya hizo clic aparece desde Ten cuidado, nunca sin nivel."""
+    return nivel is not None and nivel >= Nivel.TEN_CUIDADO
 
 
 def _reporte_recibido(request) -> str:

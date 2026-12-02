@@ -321,6 +321,7 @@ def test_el_contenido_de_un_qr_sale_escapado_y_nunca_como_enlace(client, setting
 def test_las_citas_del_modelo_salen_escapadas_y_sin_enlace(client, modelo_activo):
     modelo_activo({
         "transcripcion": f"Su cuenta fue BLOQUEADA {HTML_HOSTIL} https://x.example/a",
+        "tipo_de_imagen": "mensaje_o_chat",
         "indicadores": [{"codigo": "urgencia_o_amenaza", "evidencia": "BLOQUEADA"}],
         "marcas": [HTML_HOSTIL],
         "riesgo": "alto",
@@ -680,8 +681,11 @@ def test_una_respuesta_del_modelo_fuera_del_esquema_nunca_baja_el_nivel(
     modelo_activo(respuesta_del_modelo)
     subir(client, imagen())
     padre = Analisis.objects.get(origen__isnull=True)
-    # Si el modelo se descarta, falta evidencia: el mínimo es Ten cuidado, nunca Seguro.
-    assert padre.nivel >= Nivel.TEN_CUIDADO
+    # Si el modelo se descarta y no hay QR, no hay nada que juzgar: información
+    # insuficiente, sin nivel. Nunca Seguro ni «sin relación con estafas».
+    assert padre.nivel is None
+    assert padre.estado == "insuficiente"
+    assert padre.contenido["modelo"]["estado"] == "respuesta_invalida"
 
 
 def test_el_modelo_que_devuelve_texto_con_html_no_rompe_la_pagina(client, modelo_activo):
@@ -766,7 +770,8 @@ def test_ninguna_respuesta_publica_trae_la_direccion_ni_el_token_del_modelo(
     settings.ALERTA_MODELO_TOKEN = TOKEN
     respuestas = [
         {"message": {"content": json.dumps({
-            "transcripcion": ESTAFA, "indicadores": [], "marcas": [], "riesgo": "alto"})}},
+            "transcripcion": ESTAFA, "tipo_de_imagen": "mensaje_o_chat", "indicadores": [],
+            "marcas": [], "riesgo": "alto"})}},
         net.ModeloNoDisponible("sin conexión"),
         {"message": {"content": "no es json"}},
     ]

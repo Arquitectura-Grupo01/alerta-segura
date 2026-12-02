@@ -60,7 +60,8 @@ class ResultadoTexto:
     # Marcas del catálogo mencionadas, en orden de aparición.
     marcas: tuple[str, ...]
     # 60 si una marca aparece sin ninguno de sus dominios oficiales, 0 si todas vienen
-    # con uno, None si no se menciona ninguna.
+    # con uno, None si no se menciona ninguna o si solo se nombra de pasada («fui al
+    # BCP»), sin enlaces ni otras señales.
     marca: int | None
     # Parece la constancia de un pago con Yape o Plin.
     constancia_de_pago: bool
@@ -68,6 +69,10 @@ class ResultadoTexto:
     instrucciones_ocultas: bool
     # Cuántos números de teléfono trae. Los números no se guardan.
     telefonos: int
+    # Nombra una marca, pide claves o un pago y trae un enlace que no es de esa marca.
+    suplantacion_con_pedido: bool = False
+    # Ofrece un premio o dinero fácil y pide claves, datos de tarjeta o un pago.
+    premio_con_pedido: bool = False
 
 
 # --- Normalización ---------------------------------------------------------------
@@ -110,6 +115,8 @@ _ESPACIADAS = re.compile(
     r"(?:(?P=separador)[^\W_](?![^\W_]))+"
 )
 _ESPACIOS = re.compile(r"\s+")
+# Una palabra que termina en «é» sin otra letra pegada: «pagué», «INGRESÉ».
+_PRETERITO = re.compile(r"(?<![^\W_])([^\W\d_]{2,30})[éÉ](?![^\W_])")
 _TOKEN = re.compile(r"[\w@]+")
 _TRES_DIGITOS = re.compile(r"\d{3}")
 _NUMERO_Y_UNIDAD = re.compile(r"(\d+)([^\W\d_]+)")
@@ -160,10 +167,24 @@ def _letras_en_vez_de_numeros(encontrado: re.Match) -> str:
     return token.translate(_NUMEROS_POR_LETRAS)
 
 
+def _preterito(encontrado: re.Match) -> str:
+    raiz = encontrado.group(1)
+    if raiz.isascii() and raiz.lower() + "e" in _ORDENES_EN_E:
+        return raiz + "ee"
+    return encontrado.group(0)
+
+
 def normalizar_texto(texto: str) -> str:
-    """Copia del texto sobre la que corren las reglas. No sirve para mostrar ni guardar."""
+    """Copia del texto sobre la que corren las reglas. No sirve para mostrar ni guardar.
+
+    Quitar las tildes junta «ya te pagué» con la orden «pague». Por eso la primera
+    persona del pretérito de esos verbos se escribe con la vocal doble («paguee»), que
+    ninguna regla busca. Vale solo si esa tilde es la única de la palabra: «ingrésé», con
+    tildes de más para esquivar las reglas, sigue siendo la orden «ingrese».
+    """
     texto = _cortar(unicodedata.normalize("NFKC", _cortar(texto or "")))
     texto = _sin_invisibles(texto)
+    texto = _PRETERITO.sub(_preterito, texto)
     texto = _cortar(
         "".join(
             c
@@ -250,18 +271,33 @@ _CONSEJO = re.compile(
 )
 
 _URGENCIA = _reglas(
-    r"urgente|urgentes|urgentemente|urgencia|inmediat[oa]s?|inmediatamente",
-    r"cuanto antes|lo antes posible|lo mas pronto posible|a la brevedad|sin demora",
+    r"urgente|urgentes|urgentemente|urgencia|inmediatamente",
+    # «Entrega inmediata» describe una venta, no apura a nadie.
+    r"(?<!entrega )(?<!disponibilidad )(?<!despacho )(?<!envio )inmediat[oa]s?",
     r"ultimo aviso|ultima (?:oportunidad|advertencia|notificacion|llamada)",
-    r"ultimo dia|ultimas horas|solo (?:por )?hoy",
+    # «Último día de clases» no apura a nadie; «último día para cobrar», sí.
+    r"ultimo dia (?:para|de plazo|habil)|ultimas horas|solo (?:por )?hoy",
     r"(?:vence|vencen|vencera|expira|expiran|expirara|caduca|caducan|caducara)"
     r" (?:hoy|manana|pronto|en|dentro)",
     r"tiempo limitado|cupos limitados|plazo (?:maximo|limite|vence)",
     r"en un plazo (?:maximo )?de|fecha limite",
-    r"(?:dentro de|en|antes de) las? (?:proximas|siguientes) \d",
+    r"(?:dentro de|en|antes de) (?:las? (?:proximas|siguientes)|los? (?:proximos|siguientes))"
+    r" \d",
     r"antes de (?:que pasen )?\d{1,3} (?:horas|hrs|minutos)",
-    r"accion (?:inmediata|requerida)|atencion inmediata|apurate|apurese|date prisa",
+    # «Antes de las 6 pm», «hasta las 23:59 horas»: un plazo con hora.
+    r"(?:antes de|hasta) las? \d{1,2}(?::\d{2})? ?(?:pm|am|p ?m|a ?m|horas|hrs)(?![^\W_])",
+    r"antes de (?:la )?medianoche",
+    r"accion (?:inmediata|requerida)|atencion inmediata",
     r"no lo dejes pasar",
+)
+# Apuros que también se dicen a diario: «apúrate que se enfría la comida», «pásame los
+# apuntes cuanto antes». Cuentan como urgencia solo cerca de una orden de las que da una
+# estafa (`_ORDEN`): «apúrate y reclama», «regularice a la brevedad».
+_APURO = _reglas(
+    r"apurate|apurese|apurense|date prisa|dese prisa",
+    r"cuanto antes|lo antes posible|lo mas pronto posible|a la brevedad|sin demora",
+    # «Antes de que venza» también se dice del recibo de la luz: solo cerca de una orden.
+    r"antes de que (?:se )?(?:venza|caduque|expire|termine el plazo)",
 )
 _IMPERATIVOS = (
     r"ingresa|ingrese|paga|pague|responde|responda|llama|llame|actua|actue|haz|haga"
@@ -284,6 +320,7 @@ _PARTICIPIOS_AMENAZA = (
     r"|vulnerad|comprometid)[oa]s?",
 )
 _AMENAZA_A_UN_OBJETO = _par(_OBJETOS_AMENAZADOS, _PARTICIPIOS_AMENAZA, 30)
+_SANCIONES = r"(?:multa|multas|sancion|sanciones|penalidad|penalidades)"
 _AMENAZA = _reglas(
     r"(?:bloqueo|suspension|desactivacion|cierre|embargo|inhabilitacion|cancelacion"
     r"|congelamiento|eliminacion|baja)"
@@ -299,7 +336,14 @@ _AMENAZA = _reglas(
     r"demanda (?:judicial|penal)|acciones? (?:legales|judiciales|penales)",
     r"medidas? (?:legales|judiciales)|cobranza (?:judicial|coactiva)|ejecucion coactiva",
     r"reportad[oa]s? (?:a|en) (?:infocorp|las centrales|centrales|sentinel)",
-    r"multa|multas|sancion|sanciones|penalidad|intereses moratorios",
+    # Una multa amenaza cuando es de quien lee o está pendiente. «Me pusieron una multa»
+    # cuenta lo que le pasó a quien escribe.
+    r"(?:tiene|tienes|tendra|tendras|registra|registras|presenta|presentas|evite|evita"
+    r"|evitar|recibira|recibiras|aplicara|aplicaremos|generara|su|tu|sus|tus)"
+    r"(?: (?:una|un|la|el|las|los))? " + _SANCIONES,
+    _SANCIONES + r" (?:pendientes?|vencid[oa]s?|impag[oa]s?|por pagar|acumulad[oa]s?"
+    r"|de s/|de \d)",
+    r"intereses moratorios",
     r"detenid[oa]s?|detencion|carcel|prision|antecedentes (?:penales|policiales)",
     r"actividad (?:inusual|sospechosa|irregular|fraudulenta|no reconocida|extrana)",
     r"movimientos? (?:inusual|sospechos|irregular|no reconocid|extran)[a-z]{0,4}",
@@ -312,15 +356,16 @@ _AMENAZA = _reglas(
 )
 
 _PREMIO = _reglas(
-    r"premio|premios|premiad[oa]s?|sorteo|sorteos|ganador(?:a|es|as)?",
+    r"ganador(?:a|es|as)?",
     r"(?:has|ha|haz|hemos|han) (?:sido )?(?:ganado|seleccionad[oa]s?|elegid[oa]s?"
     r"|beneficiad[oa]s?|favorecid[oa]s?|premiad[oa]s?|preaprobad[oa]s?)",
     r"(?:fuiste|fue|eres|es) (?:el |la |uno de los |una de las )?(?:seleccionad[oa]"
     r"|elegid[oa]|beneficiad[oa]|favorecid[oa]|afortunad[oa])",
     r"ganaste (?:s/|\$|\d)",
-    r"(?:ganaste|gano) (?:un|una|el|la) (?:premio|sorteo|bono|celular|auto|moto|viaje"
-    r"|canasta|vale|televisor|smartphone|iphone)",
-    r"bono|bonos|beneficiari[oa]s?",
+    # «Mi hijo ganó un premio» cuenta algo; «ganaste» o «usted ganó» le habla a quien lee.
+    r"(?:ganaste|(?:usted|ud\.?) gano) (?:un|una|el|la) (?:premio|sorteo|bono|celular|auto"
+    r"|moto|viaje|canasta|vale|televisor|smartphone|iphone)",
+    r"beneficiari[oa]s?",
     r"(?:te|le|les) (?:regala|regalamos|obsequia|obsequiamos)",
     r"(?:reclam|cobr|recib|canje)[a-z]{0,4} (?:tu|su|el|la|sus|tus) (?:premio|bono"
     r"|regalo|beneficio|dinero|reembolso|devolucion|saldo a favor|obsequio)",
@@ -329,9 +374,22 @@ _PREMIO = _reglas(
     r"(?:gana|ganar|gane|ganas|ganaras|ganara)(?: hasta| desde| entre| mas de)?"
     r" (?:dinero|plata|s/|\$|\d|extra|soles|dolares)",
     r"ingresos? (?:extra|adicionales|pasivos|desde casa)|dinero (?:facil|rapido|extra)",
-    r"trabajo (?:desde casa|remoto|virtual|online|en linea)",
     r"(?:100% |totalmente |completamente )gratis|oferta exclusiva|preaprobad[oa]",
 )
+# Palabras de premio que también se usan a diario: «me pagaron el bono de escolaridad»,
+# «el sorteo de la rifa es el domingo», «le dieron un premio en el colegio». Cuentan solo
+# cerca de una invitación, una orden o un monto (`_categorias`).
+_GANCHO = _reglas(r"premio|premios|premiad[oa]s?|sorteo|sorteos|bono|bonos")
+# «Hoy trabajo desde casa» cuenta la jornada de quien escribe. La oferta falsa de trabajo
+# habla de ganancias, sueldo o vacantes.
+_TRABAJO_EN_CASA = _reglas(r"trabajo (?:desde casa|remoto|virtual|online|en linea)")
+_OFERTA_DE_TRABAJO = _reglas(
+    r"gana|ganas|ganar|ganaras|ganancias?|sueldo|salario|ingresos?|pagamos|pago|pagos",
+    r"comision|comisiones|soles|dolares|s/|\$|diarios|semanales|ofrecemos|oferta",
+    r"buscamos|se busca|convocatoria|vacantes?|postula|postular|requisitos|interesad[oa]s",
+    r"escribeme|escribenos|informes",
+)
+_MONTO = _reglas(r"s/|us\$|\$|soles|dolares|usd")
 
 _SUPLANTACION = _reglas(
     r"(?:le|te|les) (?:escribimos|escribe|saluda|saludamos|habla|hablamos|contactamos"
@@ -378,13 +436,19 @@ _PEDIDO_DE_CREDENCIALES = _par(_VERBOS_CREDENCIALES, _NOMBRES_CREDENCIALES, 30)
 _CREDENCIALES = _reglas(
     r"cvv|cvc",
     r"(?:numero|datos|fecha de vencimiento|codigo de seguridad) de (?:tu|su) tarjeta",
+    # «Responda este mensaje con su clave»: el pedido va en la respuesta, sin enlace.
+    r"(?:responde|responda|responder|contesta|conteste|contestar)"
+    r"(?: (?:a )?(?:este|el|al|esta) (?:mensaje|sms|correo|chat))? con (?:tu|su|tus|sus)"
+    r" (?:clave|claves|contrasena|codigo|codigos|token|pin|dni|datos|usuario|cvv)",
 )
 
 _VERBOS_DE_DINERO = (
     r"paga|pague|pagar|pagando|paguen|pagues|pagame|paganos|deposita|deposite|depositar"
     r"|depositando|depositame|depositanos|depositen|transfiere|transfiera|transferir"
     r"|transfiriendo|transfiereme|transfierenos|yapea|yapee|yapear|yapeame|yapeanos"
-    r"|yapeen|plinea|plinee|plinear|plineame|plineanos|abona|abone|abonar|abonando|abonen",
+    r"|yapeen|plinea|plinee|plinear|plineame|plineanos|abona|abone|abonar|abonando|abonen"
+    # «Necesito que me yapees», «¿me depositas hoy?»: el pedido dicho a una persona.
+    r"|yapees|yapeas|plinees|plineas|deposites|depositas|transfieras|transfieres|abones",
 )
 _VERBOS_DE_ENTREGA = (
     r"envia|envie|enviar|enviame|envianos|manda|mande|mandar|mandame|mandanos|devuelve"
@@ -426,6 +490,27 @@ _PAGO = _reglas(
     r"(?:deuda|saldo|monto|importe|cuota) (?:pendiente|vencid[oa]|atrasad[oa]|por pagar)",
     r"(?:numero de cuenta|cuenta|cci) (?:para|donde) (?:depositar|deposite|transferir"
     r"|transfiera|abonar|abone|el deposito|el pago|pagar|yapear)",
+)
+# «Paga 2 y lleva 3» es una promoción de tienda, no un pedido de pago. Se quita antes de
+# buscar pedidos, como los consejos de seguridad.
+_PROMOCION = re.compile(
+    _INICIO + r"(?:paga|pague|compra|compre|lleva|lleve) \d{1,2} (?:y )?(?:lleva|lleve"
+    r"|llevate|te llevas) \d{1,2}" + _FIN
+)
+
+# Una orden de las que da una estafa: pagar, dar datos, entrar, llamar, reclamar.
+_ORDEN = _reglas(
+    _IMPERATIVOS[0], _VERBOS_DE_DINERO[0], _VERBOS_CREDENCIALES[0],
+    r"haz clic|haga clic|da clic|de clic|click|clic|link|enlace",
+)
+# Las órdenes de los verbos en -ar que terminan en «e»: «pague», «ingrese», «envíe».
+# Sin la tilde se escriben igual que la primera persona del pretérito: «pagué»,
+# «ingresé», «envié» (ver `normalizar_texto`).
+_ORDENES_EN_E = frozenset(
+    palabra
+    for grupo in (_IMPERATIVOS, _VERBOS_DE_DINERO, _VERBOS_CREDENCIALES, _VERBOS_DE_ENTREGA)
+    for palabra in grupo[0].split("|")
+    if palabra.isalpha() and palabra.endswith("e")
 )
 
 # Patrones peruanos.
@@ -611,11 +696,26 @@ def _es_dominio_suelto_valido(encontrado: re.Match) -> bool:
     return not (len(etiquetas) == 1 and tld.lower() in _TLDS_QUE_SON_PALABRAS)
 
 
+# Enlaces «desactivados» para que los filtros no los vean: bcp-seguro[.]com, hxxps://.
+_PUNTO_DESACTIVADO = re.compile(
+    r"(?<=[^\W_])\s?(?:\[\.\]|\(\.\)|\{\.\}|\[(?:dot|punto)\]|\((?:dot|punto)\))\s?(?=[^\W_])",
+    re.IGNORECASE,
+)
+_ESQUEMA_DESACTIVADO = re.compile(r"\bhxxp(s?)(?=\[?:)", re.IGNORECASE)
+
+
+def _rearmar_enlaces(visible: str) -> str:
+    visible = _PUNTO_DESACTIVADO.sub(".", visible)
+    visible = _ESQUEMA_DESACTIVADO.sub(r"http\1", visible)
+    return visible.replace("[:]//", "://")
+
+
 def _enlaces(visible: str, maximo: int) -> tuple[str, ...]:
     enlaces: list[str] = []
     vistos: set[str] = set()
     if maximo <= 0:
         return ()
+    visible = _rearmar_enlaces(visible)
     for encontrado in _ENLACE.finditer(visible):
         if encontrado.group("host") and not _es_dominio_suelto_valido(encontrado):
             continue
@@ -684,9 +784,19 @@ def _patrones(copia: str, sin_consejos: str) -> tuple[str, ...]:
 
 def _categorias(copia: str, sin_consejos: str, patrones: tuple[str, ...]) -> tuple[str, ...]:
     activas = {
-        "urgencia": bool(_URGENCIA.search(copia) or _URGENCIA_CON_ORDEN.search(copia)),
+        "urgencia": bool(
+            _URGENCIA.search(copia)
+            or _URGENCIA_CON_ORDEN.search(copia)
+            or _cerca(copia, _APURO, _ORDEN, 60)
+        ),
         "amenaza": bool(_AMENAZA.search(copia) or _AMENAZA_A_UN_OBJETO.search(copia)),
-        "premio": bool(_PREMIO.search(copia)),
+        "premio": bool(
+            _PREMIO.search(copia)
+            or _cerca(copia, _GANCHO, _INVITACION, 60)
+            or _cerca(copia, _GANCHO, _ORDEN, 60)
+            or _cerca(copia, _GANCHO, _MONTO, 60)
+            or _cerca(copia, _TRABAJO_EN_CASA, _OFERTA_DE_TRABAJO, 80)
+        ),
         "suplantacion": bool(_SUPLANTACION.search(copia)),
         "credenciales": bool(
             _PEDIDO_DE_CREDENCIALES.search(sin_consejos) or _CREDENCIALES.search(sin_consejos)
@@ -717,12 +827,53 @@ def _marcas_mencionadas(copia: str, marcas: Mapping[str, tuple[str, ...]]) -> tu
     return tuple(nombre for _, nombre in encontradas)
 
 
+# La marca nombrada como lugar o medio: «fui al BCP», «te pagué por Yape», «mi cuenta del
+# BCP», «en el Interbank». Se mira lo que va justo antes del nombre.
+_ANTES_DE_PASADA = re.compile(r"(?<![^\W_])(?:al|del|en|por|con)(?: (?:el|la|mi|tu|su))? $")
+_LARGO_ANTES = 20
+
+# Marcas peruanas cuyo nombre es también una palabra de uso diario: «Claro, nos vemos»,
+# «mi prima», «integra el grupo», «el océano Pacífico». Sin enlaces ni otras señales, su
+# mención no cuenta. Se comparan ya normalizadas, sin tildes.
+MARCAS_CON_NOMBRE_COMUN = frozenset({
+    "claro", "compartamos", "confianza", "efectiva", "habitat", "integra", "pacifico", "prima",
+})
+
+
+def _de_pasada(copia: str, nombre: str) -> bool:
+    """Todas las veces que aparece la marca, aparece como lugar o medio.
+
+    Al inicio del mensaje o seguida de dos puntos («Mensaje del BCP: ...») es el
+    remitente que dice ser, no una mención de pasada.
+    """
+    forma = normalizar_texto(str(nombre))
+    if not forma:
+        return False
+    for encontrado in re.finditer(_INICIO + re.escape(forma) + r"(?![^\W_])", copia):
+        antes = copia[max(0, encontrado.start() - _LARGO_ANTES):encontrado.start()]
+        despues = copia[encontrado.end():encontrado.end() + 2]
+        if not _ANTES_DE_PASADA.search(antes) or ":" in despues:
+            return False
+    return True
+
+
 def _puntaje_marca(
-    visible: str, mencionadas: tuple[str, ...], marcas: Mapping[str, tuple[str, ...]]
+    visible: str,
+    copia: str,
+    mencionadas: tuple[str, ...],
+    marcas: Mapping[str, tuple[str, ...]],
+    otras_senales: bool,
 ) -> int | None:
     if not mencionadas:
         return None
     hosts = {_host(enlace) for enlace in _enlaces(visible, ENLACES_PARA_MARCAS)}
+    if not hosts and not otras_senales and all(
+        _de_pasada(copia, nombre) or normalizar_texto(str(nombre)) in MARCAS_CON_NOMBRE_COMUN
+        for nombre in mencionadas
+    ):
+        # Nombrar al banco donde uno cobró no es hablar en su nombre: sin enlaces ni otras
+        # señales, la mención de pasada no cuenta como posible suplantación.
+        return None
 
     def trae_su_dominio(nombre: str) -> bool:
         oficiales = {_host(dominio) for dominio in marcas.get(nombre) or ()}
@@ -750,11 +901,22 @@ def analizar_texto(texto: str, marcas: Mapping[str, tuple[str, ...]]) -> Resulta
     """
     texto = _cortar(texto or "")
     copia = normalizar_texto(texto)
-    sin_consejos = _CONSEJO.sub(" ", copia)
+    sin_consejos = _PROMOCION.sub(" ", _CONSEJO.sub(" ", copia))
     visible = _visible(texto)
     patrones = _patrones(copia, sin_consejos)
     categorias = _categorias(copia, sin_consejos, patrones)
     mencionadas = _marcas_mencionadas(copia, marcas or {})
+    if categorias == ("urgencia",) and not (patrones or mencionadas or extraer_enlaces(texto, 1)):
+        # Apurar a alguien no es por sí solo una señal de estafa: «paga la luz antes de que
+        # venza», «responde ya, que pedimos la pizza». Cuenta junto a un pedido de datos o
+        # de dinero, un premio, una amenaza, una marca o un enlace.
+        categorias = ()
+    constancia = bool(_CONSTANCIA.search(copia))
+    ordenes = bool(_INSTRUCCIONES_OCULTAS.search(copia) or _MARCADORES_DE_MODELO.search(copia))
+    marca = _puntaje_marca(
+        visible, copia, mencionadas, marcas or {},
+        otras_senales=bool(categorias or patrones or constancia or ordenes),
+    )
     return ResultadoTexto(
         categorias=categorias,
         patrones=patrones,
@@ -764,10 +926,16 @@ def analizar_texto(texto: str, marcas: Mapping[str, tuple[str, ...]]) -> Resulta
             and {"urgencia", "amenaza"} & set(categorias)
         ),
         marcas=mencionadas,
-        marca=_puntaje_marca(visible, mencionadas, marcas or {}),
-        constancia_de_pago=bool(_CONSTANCIA.search(copia)),
-        instrucciones_ocultas=bool(
-            _INSTRUCCIONES_OCULTAS.search(copia) or _MARCADORES_DE_MODELO.search(copia)
-        ),
+        marca=marca,
+        constancia_de_pago=constancia,
+        instrucciones_ocultas=ordenes,
         telefonos=_telefonos(visible),
+        premio_con_pedido="premio" in categorias
+        and bool({"credenciales", "pago"} & set(categorias)),
+        # Con marca 60 y un enlace, ese enlace no es de la marca que el mensaje nombra.
+        suplantacion_con_pedido=bool(
+            marca == PUNTAJE_MARCA
+            and {"credenciales", "pago"} & set(categorias)
+            and _enlaces(visible, ENLACES_PARA_MARCAS)
+        ),
     )

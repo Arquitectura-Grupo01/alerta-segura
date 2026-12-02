@@ -57,9 +57,13 @@ def red(monkeypatch):
 
 def test_sin_redirecciones_el_destino_es_el_mismo_enlace(red):
     red({"https://a.example/": pagina("https://a.example/")})
-    assert seguir_enlace("https://a.example/") == destino.Destino(
-        RESULTADO_OK, "https://a.example/", 0
+    resultado = seguir_enlace("https://a.example/")
+    assert resultado == destino.Destino(
+        RESULTADO_OK, "https://a.example/", 0, codigo_http=200, acceso="accesible"
     )
+    # El HTML queda en memoria para revisar la página, pero no se compara ni se imprime.
+    assert resultado.html == "<html></html>"
+    assert "html" not in repr(resultado)
 
 
 def test_cuenta_las_redirecciones_que_sigue_pedir_url(red):

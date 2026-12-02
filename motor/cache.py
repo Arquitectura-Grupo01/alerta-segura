@@ -9,6 +9,7 @@ from django.db.models import F
 
 from core.models import InvalidacionDominio
 from core.resultados import CACHE, clave_de_resultado, contadores_de
+from motor.estado import ACCESOS_PASAJEROS, Estado, nivel_visible
 from motor.riesgo import Nivel, Veredicto
 from motor.versiones import version_activa
 
@@ -23,14 +24,28 @@ VIGENCIA_SEGUNDOS = {
 VIGENCIA_SIN_INFORMACION = 6 * HORA
 # El cupo por minuto de un servicio se repone enseguida.
 VIGENCIA_INCOMPLETO = 2 * 60
+# Sin nivel visible, cuánto vale lo que se pudo saber. Un dominio que no existe puede
+# registrarse en cualquier momento; una web que no respondió puede volver en minutos.
+VIGENCIA_SIN_NIVEL = {
+    Estado.NO_ENCONTRADO: HORA,
+    Estado.NO_DISPONIBLE: 6 * HORA,
+    Estado.INSUFICIENTE: 6 * HORA,
+    Estado.INACCESIBLE: VIGENCIA_INCOMPLETO,
+}
 
 
-def vigencia_segundos(veredicto: Veredicto) -> int:
+def vigencia_segundos(veredicto: Veredicto, estado: str | None = None, acceso: str = "") -> int:
     """Cuánto vive un resultado en la caché, según `docs/requisitos.md`.
 
     Un Ten cuidado que el puntaje no alcanzaba, y que salió solo por un piso como web
     nueva o poca información, dura 6 h. Si el nivel es mayor, usa la vigencia de ese nivel.
+    Si el estado (`motor.estado`) no deja mostrar un nivel, la vigencia sale del estado, y
+    un acceso pasajero, como un tiempo agotado, vale solo unos minutos.
     """
+    if estado is not None and nivel_visible(estado, veredicto) is None:
+        if acceso in ACCESOS_PASAJEROS:
+            return VIGENCIA_INCOMPLETO
+        return VIGENCIA_SIN_NIVEL.get(Estado(estado), VIGENCIA_SIN_INFORMACION)
     solo_por_piso = veredicto.nivel_puntaje < veredicto.nivel == Nivel.TEN_CUIDADO
     return VIGENCIA_SIN_INFORMACION if solo_por_piso else VIGENCIA_SEGUNDOS[veredicto.nivel]
 
@@ -41,12 +56,18 @@ def guardar_resultado(
     """Guarda `datos` con la vigencia del nivel y los contadores vigentes de sus dominios.
 
     `incompleto` es un resultado al que le faltó un servicio que se quedó sin cupo. Si no
-    es peligroso, se guarda solo unos minutos: al reintentar se analiza de nuevo.
+    es peligroso, se guarda solo unos minutos: al reintentar se analiza de nuevo. Lo mismo
+    vale para un acceso pasajero. El estado y el acceso salen de `datos["estado"]` y
+    `datos["contenido"]["acceso"]`, los mismos que se guardan.
     """
     dominios = (datos["dominio"], datos["dominio_origen"])
     entrada = {**datos, "contadores": contadores_de(dominios)}
-    segundos = vigencia_segundos(veredicto)
-    if incompleto and veredicto.nivel < Nivel.PELIGROSO:
+    estado = datos.get("estado")
+    acceso = (datos.get("contenido") or {}).get("acceso", "")
+    segundos = vigencia_segundos(veredicto, estado, acceso)
+    nivel = nivel_visible(estado, veredicto) if estado is not None else veredicto.nivel
+    pasajero = acceso in ACCESOS_PASAJEROS
+    if (incompleto or pasajero) and (nivel is None or nivel < Nivel.PELIGROSO):
         segundos = min(segundos, VIGENCIA_INCOMPLETO)
     caches[CACHE].set(clave_de_resultado(url, veredicto.version), entrada, timeout=segundos)
 
