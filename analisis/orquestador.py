@@ -63,13 +63,15 @@ class Ocupado(Exception):
     """Hay demasiados análisis a la vez en este proceso."""
 
 
-def analizar_enlace(enlace: EnlaceNormalizado) -> Analisis:
+def analizar_enlace(enlace: EnlaceNormalizado, departamento: str = "") -> Analisis:
     """Devuelve el análisis guardado de un enlace, de la caché o recién calculado."""
     version = VERSION_INICIAL.numero
     datos = leer_resultado(enlace.url, version)
     if datos is not None:
         try:
-            return _registrar(enlace, datos, _veredicto(datos), desde_cache=True)
+            return _registrar(
+                enlace, datos, _veredicto(datos), desde_cache=True, departamento=departamento
+            )
         except (ValueError, TypeError, KeyError):
             # Entrada dañada: se descarta y se calcula de nuevo.
             descartar_resultado(enlace.url, version)
@@ -82,7 +84,7 @@ def analizar_enlace(enlace: EnlaceNormalizado) -> Analisis:
         _turnos.release()
     sin_cupo = any(_estado_visible(fuente) == "sin_cupo" for fuente in datos["fuentes"])
     guardar_resultado(enlace.url, veredicto, datos, incompleto=sin_cupo)
-    return _registrar(enlace, datos, veredicto, desde_cache=False)
+    return _registrar(enlace, datos, veredicto, desde_cache=False, departamento=departamento)
 
 
 def senales_de(analisis: Analisis) -> Senales:
@@ -235,7 +237,11 @@ def _veredicto(datos: dict) -> Veredicto:
 
 
 def _registrar(
-    enlace: EnlaceNormalizado, datos: dict, veredicto: Veredicto, desde_cache: bool
+    enlace: EnlaceNormalizado,
+    datos: dict,
+    veredicto: Veredicto,
+    desde_cache: bool,
+    departamento: str = "",
 ) -> Analisis:
     return Analisis.objects.create(
         fecha_analisis=datetime.fromisoformat(datos["fecha"]),
@@ -259,6 +265,7 @@ def _registrar(
         marca_suplantada=datos.get("marca_suplantada", ""),
         modalidad=datos.get("modalidad", ""),
         desde_cache=desde_cache,
+        departamento=departamento,
         # El modelo lo borra por debajo de Peligroso. Sirve para agrupar campañas.
         patron_ruta=patron_de_ruta(enlace.ruta),
     )

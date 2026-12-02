@@ -12,8 +12,9 @@ from analisis.orquestador import (
     senales_de,
 )
 from catalogo.models import CanalOficial
-from core.entrada import ANALISIS, limitar
+from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
+from core.ubicacion import departamento_de
 from motor.explicacion import (
     NOTA_FUENTES,
     OCUPADO,
@@ -47,7 +48,8 @@ def analizar(request):
     # Muchas direcciones de una misma web desde un mismo origen: la cola lo muestra.
     anotar_consulta(request, enlace.dominio, enlace.url)
     try:
-        analisis = analizar_enlace(enlace)
+        # La IP solo se usa aquí, en memoria, para estimar el departamento.
+        analisis = analizar_enlace(enlace, departamento_de(ip_del_cliente(request)))
     except Ocupado:
         respuesta = _volver_al_inicio(request, OCUPADO, texto, estado=503)
         respuesta["Retry-After"] = str(ESPERA_SI_OCUPADO_SEGUNDOS)
