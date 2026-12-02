@@ -85,6 +85,9 @@ class RespuestaSegura:
     motivo: str = ""
 
 
+_PREFIJO_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
 def ip_es_publica(valor: str) -> bool:
     try:
         ip = ipaddress.ip_address(valor)
@@ -93,6 +96,10 @@ def ip_es_publica(valor: str) -> bool:
     # ::ffff:127.0.0.1 es loopback disfrazado de IPv6: se evalúa la IPv4 real.
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
+    # 64:ff9b::/96 (NAT64) lleva una IPv4 en sus últimos 32 bits, y un traductor de red la
+    # conecta como IPv4. Se evalúa esa IPv4, igual que con las mapeadas.
+    elif isinstance(ip, ipaddress.IPv6Address) and ip in _PREFIJO_NAT64:
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     # is_global excluye privadas, loopback, link-local (incluye 169.254.169.254,
     # metadata de nube), reservadas, CGNAT 100.64/10 y 0.0.0.0/8.
     return ip.is_global and not ip.is_multicast
