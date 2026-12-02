@@ -6,6 +6,7 @@ from analisis.normalizacion import LARGO_MAXIMO
 from core.auditoria import MAX_LARGO_MOTIVO
 
 from .estadisticas import MAX_DIAS, Filtros
+from .models import Campana, ObservacionCampana
 from .servicios import Alcance, Decision
 
 
@@ -77,3 +78,37 @@ class FormularioFiltros(forms.Form):
             dominio=(datos.get("dominio") or "").strip().lower(),
         )
         return datos
+
+
+class _FormularioCampana(forms.Form):
+    justificacion = forms.CharField(
+        label="Justificación", max_length=MAX_LARGO_MOTIVO,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text="Queda en la auditoría. Sin enlaces, IP ni datos personales.",
+    )
+
+    def __init__(self, *args, campana, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.campana = campana
+
+
+class FormularioFusion(_FormularioCampana):
+    destino = forms.ModelChoiceField(label="Fusionar en", queryset=Campana.objects.none())
+
+    def __init__(self, *args, campana, **kwargs):
+        super().__init__(*args, campana=campana, **kwargs)
+        self.fields["destino"].queryset = Campana.objects.filter(
+            fusionada_en__isnull=True,
+        ).exclude(pk=campana.pk)
+
+
+class FormularioSeparacion(_FormularioCampana):
+    envios = forms.ModelMultipleChoiceField(
+        label="Envíos que salen a una campaña nueva", queryset=Analisis.objects.none(),
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, campana, **kwargs):
+        super().__init__(*args, campana=campana, **kwargs)
+        ids = ObservacionCampana.objects.filter(campana=campana).values("analisis_id")
+        self.fields["envios"].queryset = Analisis.objects.filter(pk__in=ids)

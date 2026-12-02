@@ -14,12 +14,14 @@ from django.db import transaction
 ANALISTA = "Analista"
 ADMINISTRADOR = "Administrador"
 
-# Curación, invalidación y estadísticas. Las campañas llegan con la tarea 47.
+# Curación, invalidación y estadísticas. Campañas (tarea 47).
 PERMISOS_ANALISTA = frozenset({
     "curacion.view_reportedesacuerdo",
     "curacion.change_reportedesacuerdo",
     "curacion.view_solicitudrevision",
     "curacion.change_solicitudrevision",
+    "curacion.view_campana",
+    "curacion.change_campana",
     "core.view_invalidaciondominio",
     "core.add_invalidaciondominio",
     "core.change_invalidaciondominio",
