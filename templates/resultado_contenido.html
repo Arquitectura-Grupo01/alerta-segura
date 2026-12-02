@@ -78,6 +78,7 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             </li>
             {% endfor %}
           </ul>
+          {% if enlace_limpio_en_riesgo %}<p class="contenido-nota">Un enlace limpio no hace confiable este mensaje. La estafa está en lo que te pide.</p>{% endif %}
         </div>
         {% endif %}
 

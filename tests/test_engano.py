@@ -242,3 +242,18 @@ def test_una_pagina_que_no_responde_sigue_las_reglas_de_estado(client, monkeypat
     )
     analisis = analizar(client, "https://www.mercadolibre.com.pe/pagina-que-no-existe")
     assert nivel(analisis) is None or nivel(analisis) <= Nivel.TEN_CUIDADO
+
+
+def test_la_pagina_no_presenta_el_enlace_limpio_como_una_buena_noticia(client):
+    respuesta = client.post(
+        reverse("analizar_texto"),
+        {"texto": PELIGROSOS["enlace_oficial_para_dar_confianza"]},
+        follow=True,
+    )
+    pagina = respuesta.content.decode()
+    assert "El enlace es de la web oficial de BCP, pero el peligro está en lo que te pide" in (
+        pagina
+    )
+    assert "no tiene señales de estafa" not in pagina
+    assert "Nombra a BCP y trae su web oficial" not in pagina
+    assert "Un enlace limpio no hace confiable este mensaje." in pagina

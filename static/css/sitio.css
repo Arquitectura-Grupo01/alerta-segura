@@ -2160,7 +2160,8 @@ html[data-contraste="alto"] :focus-visible { outline-width: 4px; }
 
 .contenido-lista p { margin: 0; }
 
-.contenido-lista .contenido-nota {
+.contenido-lista .contenido-nota,
+.contenido-bloque > .contenido-nota {
   margin-top: 6px;
   color: var(--secundario);
   font-size: 0.9375rem;

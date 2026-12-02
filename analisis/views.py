@@ -193,6 +193,10 @@ def _resultado_de_contenido(request, analisis: Analisis):
             analisis.enlaces.order_by("pk"),
             key=lambda enlace: 0 if enlace.nivel is None else -enlace.nivel - 1,
         ),
+        # Un enlace limpio dentro de un mensaje con riesgo: se aclara junto a su tarjeta.
+        "enlace_limpio_en_riesgo": nivel is not None
+        and nivel >= Nivel.TEN_CUIDADO
+        and analisis.enlaces.filter(nivel=Nivel.SEGURO).exists(),
         "qr": visible.get("qr", []),
         "citas": [
             {**cita, "nombre": nombres.get(cita["codigo"], "")}

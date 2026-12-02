@@ -202,6 +202,13 @@ MOTIVO_ENLACES_LIMPIOS = "Sus {cantidad} enlaces no tienen señales de estafa."
 MOTIVO_SIN_ANALIZAR = "No pudimos revisar uno de sus enlaces. Inténtalo de nuevo en un rato."
 MOTIVO_MARCA = "Nombra a {marcas}, pero no trae su web oficial."
 MOTIVO_MARCA_OFICIAL = "Nombra a {marcas} y trae su web oficial."
+# Con nivel, un enlace limpio u oficial es un gancho: las estafas ponen uno real para que
+# la persona confíe. Nunca se presenta como una buena noticia.
+MOTIVO_OFICIAL_EN_ESTAFA = (
+    "El enlace es de la web oficial de {marcas}, pero el peligro está en lo que te pide el "
+    "mensaje."
+)
+MOTIVO_LIMPIO_EN_ESTAFA = "Que el enlace {dominio} no esté reportado no hace confiable al mensaje."
 MOTIVO_SIN_FRASES = "No encontramos frases que suelan usar las estafas."
 MOTIVO_SIN_ENLACES = "No trae enlaces que podamos revisar, así que no podemos decir que sea seguro."
 MOTIVO_SIN_TEXTO = "No encontramos texto legible en la imagen."
@@ -509,12 +516,18 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
     if contenido.hay_texto and not contenido.categorias and not reglas_graves(reglas):
         motivos.append(MOTIVO_SIN_FRASES)
     limpios = [enlace for enlace in contenido.enlaces if enlace.nivel == Nivel.SEGURO]
-    if len(limpios) == 1:
-        motivos.append(MOTIVO_ENLACE_LIMPIO.format(dominio=limpios[0].dominio))
-    elif limpios:
-        motivos.append(MOTIVO_ENLACES_LIMPIOS.format(cantidad=len(limpios)))
-    if contenido.marca == 0 and contenido.marcas:
-        motivos.append(MOTIVO_MARCA_OFICIAL.format(marcas=_enumerar(contenido.marcas)))
+    oficial = contenido.marca == 0 and bool(contenido.marcas)
+    if nivel >= Nivel.TEN_CUIDADO and oficial:
+        motivos.append(MOTIVO_OFICIAL_EN_ESTAFA.format(marcas=_enumerar(contenido.marcas)))
+    elif nivel >= Nivel.TEN_CUIDADO and limpios:
+        motivos.append(MOTIVO_LIMPIO_EN_ESTAFA.format(dominio=limpios[0].dominio))
+    else:
+        if len(limpios) == 1:
+            motivos.append(MOTIVO_ENLACE_LIMPIO.format(dominio=limpios[0].dominio))
+        elif limpios:
+            motivos.append(MOTIVO_ENLACES_LIMPIOS.format(cantidad=len(limpios)))
+        if oficial:
+            motivos.append(MOTIVO_MARCA_OFICIAL.format(marcas=_enumerar(contenido.marcas)))
     if not contenido.enlaces and not contenido.enlaces_sin_analizar and "pago" not in contenido.qr:
         motivos.append(MOTIVO_SIN_ENLACES)
     motivos = list(dict.fromkeys(motivos))
