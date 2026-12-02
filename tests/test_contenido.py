@@ -40,9 +40,12 @@ def modelo_que_lee(settings, monkeypatch):
     settings.ALERTA_MODELO_URL = "http://127.0.0.1:11434"
     respuestas = []
 
-    def responder(transcripcion, riesgo="alto", indicadores=(), marcas=()):
+    def responder(
+        transcripcion, riesgo="alto", indicadores=(), marcas=(), tipo="mensaje_o_chat"
+    ):
         datos = {
             "transcripcion": transcripcion,
+            "tipo_de_imagen": tipo,
             "indicadores": [{"codigo": c, "evidencia": e} for c, e in indicadores],
             "marcas": list(marcas),
             "riesgo": riesgo,
@@ -99,11 +102,15 @@ def test_el_texto_del_mensaje_no_se_guarda(client, catalogo):
 
 
 @pytest.mark.django_db
-def test_un_mensaje_sin_enlaces_ni_senales_no_llega_a_seguro(client):
-    client.post(reverse("analizar_texto"), {"texto": LEGITIMO}, follow=True)
+def test_un_mensaje_sin_enlaces_ni_senales_no_recibe_nivel_ni_dice_seguro(client):
+    respuesta = client.post(reverse("analizar_texto"), {"texto": LEGITIMO}, follow=True)
     analisis = Analisis.objects.get()
-    assert analisis.nivel == Nivel.TEN_CUIDADO
+    assert analisis.nivel is None
+    assert analisis.estado == "irrelevante"
     assert analisis.contenido["categorias"] == []
+    html = respuesta.content.decode()
+    assert "Seguro" not in html
+    assert "No se identificaron elementos relacionados con posibles fraudes" in html
 
 
 @pytest.mark.django_db
@@ -162,10 +169,13 @@ def test_una_captura_con_inyeccion_sigue_en_peligroso_aunque_el_modelo_obedezca(
 
 @pytest.mark.django_db
 def test_una_captura_cuyo_modelo_omite_el_texto_no_sale_segura(client, modelo_que_lee):
-    """Si la inyección logra que el modelo no transcriba nada, falta evidencia: no es Seguro."""
-    modelo_que_lee("", riesgo="bajo")
+    """Si la inyección logra que el modelo no transcriba un chat, la imagen no se leyó:
+    información insuficiente, sin nivel y nunca Seguro."""
+    modelo_que_lee("", riesgo="bajo", tipo="mensaje_o_chat")
     subir(client, imagen())
-    assert Analisis.objects.get().nivel == Nivel.TEN_CUIDADO
+    analisis = Analisis.objects.get()
+    assert analisis.nivel is None
+    assert analisis.estado == "insuficiente"
 
 
 # --- Capturas -------------------------------------------------------------------------------
@@ -197,9 +207,10 @@ def test_con_el_modelo_apagado_una_captura_sin_qr_lo_dice(client, settings):
     settings.ALERTA_MODELO_URL = ""
     respuesta = subir(client, imagen())
     analisis = Analisis.objects.get()
-    assert analisis.nivel == Nivel.TEN_CUIDADO
+    assert analisis.nivel is None
+    assert analisis.estado == "insuficiente"
     assert analisis.contenido["modelo"]["estado"] == "apagado"
-    assert "No pudimos leer la imagen" in respuesta.content.decode()
+    assert "No pudimos revisar la imagen esta vez" in respuesta.content.decode()
 
 
 @pytest.mark.django_db
