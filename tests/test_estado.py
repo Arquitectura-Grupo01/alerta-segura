@@ -167,3 +167,14 @@ def test_el_resultado_sin_nivel_no_muestra_un_nivel_de_riesgo(client):
     # Ni color de nivel, ni la guía para quien ya hizo clic, ni el aviso a un familiar.
     for texto in ("nivel-cuidado", "#i-cuidado", "ya-hice-clic", "Avisar a un familiar"):
         assert texto not in html
+
+
+
+def test_un_texto_que_suplanta_y_pide_un_pago_es_peligroso():
+    from motor.riesgo import Nivel, Senales, calcular
+
+    veredicto = calcular(
+        Senales(tipo_entrada="texto", marca=60, ingenieria_social=25, suplantacion_con_pedido=True)
+    )
+    assert "suplantacion_con_pedido" in veredicto.reglas
+    assert veredicto.nivel >= Nivel.PELIGROSO

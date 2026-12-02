@@ -66,6 +66,8 @@ MOTIVOS_REGLA = MappingProxyType({
     "peligrosa.",
     "suplantacion_en_web_nueva": "Imita a {marca} en una web creada hace {edad}.",
     "credenciales_con_urgencia": "Te pide claves o un pago con prisa o con amenazas.",
+    "suplantacion_con_pedido": "Usa el nombre de una marca, te pide claves o un pago y su "
+    "enlace no lleva a la web oficial.",
     "formulario_imita_marca": "Tiene un formulario para escribir claves o datos de tarjeta, y "
     "{dominio} no es una web de {marca}.",
     "marca_en_recurso": "Usa el nombre de {marca} en {donde}, donde cualquiera puede publicar "
@@ -117,6 +119,8 @@ MOTIVOS_SENAL = MappingProxyType({
     "palabras_sospechosas": "La dirección usa palabras como «verifica» o «login», típicas de "
     "las páginas falsas que piden claves.",
     "marca_en_subdominio": "Usa el nombre de {marca}, pero la web que abre es {dominio}.",
+    "marca_en_dominio": "Pone el nombre de {marca} dentro de {dominio}, que no es su web "
+    "oficial.",
     "dominio_parecido": "Su nombre se parece mucho al de {marca}, pero no es su web oficial.",
     "marca_en_ruta": "La dirección usa el nombre de {marca}, pero lleva a {dominio}, que no es "
     "su web oficial.",
@@ -161,6 +165,10 @@ DETALLE_SENAL = MappingProxyType({
     "marca_en_subdominio": (
         "Marca delante de otra web",
         "El nombre de una marca puesto delante del nombre real de la web.",
+    ),
+    "marca_en_dominio": (
+        "Marca dentro del nombre",
+        "El nombre de una marca junto a otras palabras, como en bcp-validacion.com.",
     ),
     "dominio_parecido": (
         "Nombre parecido a una marca",
@@ -425,7 +433,8 @@ TITULAR_FORMULARIO_TARJETA = (
     "web oficial."
 )
 # La web ya no se puede abrir, pero lo que se vio de ella basta para el nivel.
-TITULAR_YA_NO_EXISTE = "La web ya no existe, pero imitaba a {marca}."
+# El nombre no existe en el DNS: pudo no existir nunca. Lo que imita está en el nombre.
+TITULAR_YA_NO_EXISTE = "No encontramos esa web, pero su dirección imita a {marca}."
 TITULAR_YA_NO_ESTA = "La página ya no está disponible, pero imitaba a {marca}."
 TITULAR_YA_NO_EXISTE_REPORTADA = "La web ya no existe, pero estaba reportada como peligrosa."
 TITULAR_YA_NO_ESTA_REPORTADA = (
@@ -590,7 +599,7 @@ MAXIMO_MOTIVOS_SIN_NIVEL = 3
 AVISO_DE_ESTADO = MappingProxyType({
     Estado.PARCIAL: "Algún servicio de seguridad no respondió. El resultado usa lo que sí "
     "pudimos revisar.",
-    Estado.NO_ENCONTRADO: "La web ya no existe, así que no pudimos revisar su contenido.",
+    Estado.NO_ENCONTRADO: "No encontramos esa web, así que no pudimos revisar su contenido.",
     Estado.NO_DISPONIBLE: "La página ya no está disponible, así que no pudimos revisar su "
     "contenido.",
     Estado.INACCESIBLE: "No pudimos abrir la página para revisar su contenido.",

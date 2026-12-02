@@ -241,6 +241,16 @@ def _marca_en_subdominio(contexto: Contexto) -> bool:
     )
 
 
+@heuristica("marca_en_dominio")
+def _marca_en_dominio(contexto: Contexto) -> bool:
+    if not contexto.oficiales or contexto.es_ip:
+        return False
+    if detectar_dominio_enganoso(contexto.dominio, contexto.oficiales):
+        # Ya lo cuenta marca_en_subdominio: es la misma imitación.
+        return False
+    return bool(detectar_marca_en_nombre(contexto.dominio, contexto.oficiales))
+
+
 @heuristica("dominio_parecido")
 def _dominio_parecido(contexto: Contexto) -> bool:
     return bool(contexto.oficiales) and not contexto.es_ip and bool(
@@ -326,6 +336,30 @@ def detectar_dominio_enganoso(dominio: str, dominios_oficiales: Iterable[str]) -
     return []
 
 
+def detectar_marca_en_nombre(dominio: str, dominios_oficiales: Iterable[str]) -> str:
+    """El dominio oficial cuya marca va como palabra dentro del nombre principal de la web.
+
+    Encuentra `bcp-validacion-pe.com` y `yape-bono.pe` para los oficiales `bcp.com.pe` y
+    `yape.com.pe`: la marca más una palabra, separadas por guiones, es la forma más común
+    de una página falsa. Solo cuentan palabras completas de 3 letras o más, así que
+    `abcperu.com` no imita a BCP. Vacío si no imita a ninguno o si el dominio es oficial.
+    """
+    dominio = _limpiar(dominio)
+    oficiales = [_limpiar(oficial) for oficial in dominios_oficiales]
+    if any(_pertenece(dominio, oficial) for oficial in oficiales):
+        return ""
+    nombre, _ = separar_dominio(dominio)
+    partes = set(nombre.split(".")[-1].split("-"))
+    if len(partes) < 2:
+        # Sin guion el nombre es una sola palabra: `bcp.net` lo ve dominio_parecido.
+        return ""
+    for oficial in oficiales:
+        marca = _etiqueta_principal(oficial)
+        if len(marca) >= 3 and marca in partes:
+            return oficial
+    return ""
+
+
 def distancia_levenshtein(texto1: str, texto2: str, maximo: int | None = None) -> int:
     """Cuenta las letras que hay que agregar, quitar o cambiar para pasar de un texto al otro.
 
@@ -381,8 +415,10 @@ def marca_imitada(dominio: str, dominios_oficiales: Iterable[str]) -> str:
     if any(_pertenece(_limpiar(dominio), oficial) for oficial in dominios_oficiales):
         return ""
     for oficial in dominios_oficiales:
-        if detectar_dominio_enganoso(dominio, [oficial]) or detectar_dominio_parecido(
-            dominio, [oficial]
+        if (
+            detectar_dominio_enganoso(dominio, [oficial])
+            or detectar_marca_en_nombre(dominio, [oficial])
+            or detectar_dominio_parecido(dominio, [oficial])
         ):
             return _limpiar(oficial)
     return ""

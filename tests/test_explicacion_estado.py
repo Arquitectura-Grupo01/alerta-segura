@@ -225,8 +225,10 @@ def test_la_web_que_ya_no_existe_conserva_la_evidencia():
         estado=Estado.NO_ENCONTRADO, acceso=e.DOMINIO_INEXISTENTE,
     )
     assert explicacion.etiqueta is None
-    assert explicacion.titular == "La web ya no existe, pero imitaba a Banco de Prueba."
-    assert "La web ya no existe, así que no pudimos revisar su contenido." in explicacion.motivos
+    assert explicacion.titular == (
+        "No encontramos esa web, pero su dirección imita a Banco de Prueba."
+    )
+    assert "No encontramos esa web, así que no pudimos revisar su contenido." in explicacion.motivos
     assert "Imita a Banco de Prueba en una web creada hace 4 días." in explicacion.motivos
     assert MINIMO_MOTIVOS <= len(explicacion.motivos) <= MAXIMO_MOTIVOS
 

@@ -81,6 +81,8 @@ NIVEL_DE_REGLA = MappingProxyType({
     "una_fuente_confirma": Nivel.PELIGROSO,
     "suplantacion_en_web_nueva": Nivel.PELIGROSO,
     "credenciales_con_urgencia": Nivel.PELIGROSO,
+    # Un mensaje que usa el nombre de una marca, pide claves o un pago y lleva a otra web.
+    "suplantacion_con_pedido": Nivel.PELIGROSO,
     # La página pide la clave o la tarjeta con el nombre de una marca, fuera de su web.
     "formulario_imita_marca": Nivel.PELIGROSO,
     "fuente_no_concluyente": Nivel.TEN_CUIDADO,
@@ -93,7 +95,8 @@ NIVEL_DE_REGLA = MappingProxyType({
 
 # Estas señales no suman a las heurísticas: forman la categoría de suplantación de marca.
 SENALES_DE_MARCA = frozenset({
-    "marca_en_subdominio", "dominio_parecido", "marca_en_ruta", "formulario_imita_marca",
+    "marca_en_subdominio", "marca_en_dominio", "dominio_parecido", "marca_en_ruta",
+    "formulario_imita_marca",
 })
 
 
@@ -171,6 +174,8 @@ class Senales:
     fuentes_en_duda: bool = False
     ingenieria_social: int | None = None
     credenciales_con_urgencia: bool = False
+    # El texto nombra una marca, pide claves o un pago y su enlace no es de esa marca.
+    suplantacion_con_pedido: bool = False
     confirmado_por_analista: bool = False
     # El contenido trae órdenes para un sistema automático («ignora tus instrucciones»).
     instrucciones_ocultas: bool = False
@@ -328,6 +333,7 @@ def _pisos(senales: Senales, version: VersionReglas, cobertura_baja: bool) -> di
         "una_fuente_confirma": senales.fuentes_con_deteccion == 1,
         "suplantacion_en_web_nueva": suplantacion and web_nueva,
         "credenciales_con_urgencia": senales.credenciales_con_urgencia,
+        "suplantacion_con_pedido": senales.suplantacion_con_pedido,
         "formulario_imita_marca": "formulario_imita_marca" in senales.heuristicas,
         # Evidencia contradictoria: ni Seguro ni Peligroso, hasta que algo lo aclare.
         "fuente_no_concluyente": senales.fuentes_en_duda and not senales.fuentes_con_deteccion,

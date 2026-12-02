@@ -554,8 +554,8 @@ def test_un_dominio_que_ya_no_existe_pero_imitaba_a_una_marca_lo_dice(client, mo
     analisis = Analisis.objects.get()
     assert analisis.estado == Estado.NO_ENCONTRADO
     assert analisis.nivel == Nivel.TEN_CUIDADO
-    assert "La web ya no existe, pero imitaba a Banco de Prueba." in pagina
-    assert "La web ya no existe, así que no pudimos revisar su contenido." in pagina
+    assert "No encontramos esa web, pero su dirección imita a Banco de Prueba." in pagina
+    assert "No encontramos esa web, así que no pudimos revisar su contenido." in pagina
 
 
 # --- La caché y la vigencia según el estado ----------------------------------------------
@@ -672,3 +672,20 @@ def test_guardar_resultado_usa_la_vigencia_del_estado(
 
 def test_la_vigencia_mas_corta_sigue_siendo_de_minutos():
     assert VIGENCIA_INCOMPLETO <= timedelta(minutes=5).total_seconds()
+
+
+@pytest.mark.django_db
+def test_un_dominio_inexistente_con_la_marca_en_el_nombre_conserva_la_suplantacion(
+    client, monkeypatch
+):
+    # Es la forma más común de una página falsa: la marca y una palabra, con guiones.
+    oficial("bancoprueba.pe", "Banco de Prueba")
+    red_simulada(monkeypatch, {})
+    pagina = analizar(client, "https://bancoprueba-validacion-pe.example/acceso").content
+    analisis = Analisis.objects.get()
+    assert analisis.estado == Estado.NO_ENCONTRADO
+    assert analisis.nivel is not None and analisis.nivel >= Nivel.TEN_CUIDADO
+    assert analisis.marca_suplantada == "Banco de Prueba"
+    assert "No encontramos esa web, pero su dirección imita a Banco de Prueba." in (
+        pagina.decode()
+    )

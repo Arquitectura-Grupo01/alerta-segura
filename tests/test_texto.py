@@ -328,10 +328,34 @@ def test_mencionar_una_entidad_no_es_suplantarla(texto):
     ("Has sido seleccionado para recibir el Bono Familiar.", ("premio",)),
     ("Detectamos un inicio de sesión sospechoso en tu cuenta.", ("amenaza",)),
     ("Último aviso: su línea será suspendida.", ("urgencia", "amenaza")),
-    ("Llámame cuando puedas, es urgente.", ("urgencia",)),
+    ("Es urgente, entra a bit.ly/a1b2c3 cuando puedas.", ("urgencia",)),
 ])
 def test_cada_categoria_por_separado(texto, esperadas):
     assert categorias(texto) == esperadas
+
+
+@pytest.mark.parametrize("texto", [
+    "Llámame cuando puedas, es urgente.",
+    "Mamá, paga el recibo de la luz antes de que venza, porfa.",
+    "Responde ahora mismo, que estamos esperando para pedir la pizza.",
+    "En los próximos 2 días paso por tu casa a dejarte el táper.",
+])
+def test_la_urgencia_sola_no_es_una_senal(texto):
+    resultado = analizar_texto(texto, MARCAS)
+    assert resultado.categorias == ()
+    assert resultado.puntaje == 0
+
+
+@pytest.mark.parametrize("texto", [
+    "Interbank: detectamos un consumo no reconocido. Confirme su clave y token en "
+    "https://interbank-seguro-pe.net/clave en los próximos 30 minutos.",
+    "Felicidades, usted fue seleccionado para el Bono Familiar de S/ 760. Cobre hoy "
+    "ingresando su DNI en https://bn-bono-familiar-pe.com/cobro antes de que venza.",
+])
+def test_un_plazo_junto_a_un_pedido_de_datos_es_urgencia_con_credenciales(texto):
+    resultado = analizar_texto(texto, MARCAS)
+    assert "urgencia" in resultado.categorias
+    assert resultado.credenciales_con_urgencia
 
 
 @pytest.mark.parametrize("texto", [
@@ -470,3 +494,45 @@ def test_no_loguea_el_texto(caplog):
     extraer_enlaces(BLOQUEO)
     normalizar_texto(BLOQUEO)
     assert caplog.records == []
+
+
+MARCAS_CON_CLARO = {**MARCAS, "Claro": ("claro.com.pe",), "Prima AFP": ("prima.com.pe",)}
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Claro, nos vemos en la plaza a las 4. Llevo la pelota.",
+        "¿Vienes al cumpleaños? Claro que sí, llego a las 7.",
+    ],
+)
+def test_una_marca_con_nombre_de_palabra_comun_no_cuenta_sola(texto):
+    assert analizar_texto(texto, MARCAS_CON_CLARO).marca is None
+
+
+def test_una_marca_con_nombre_de_palabra_comun_cuenta_con_otras_senales():
+    texto = "Claro: tu línea será suspendida hoy. Paga ya tu deuda en claro-pagos-pe.com"
+    assert analizar_texto(texto, MARCAS_CON_CLARO).marca == 60
+
+
+MARCAS_CON_MIBANCO = {**MARCAS, "Mibanco": ("mibanco.com.pe",)}
+
+
+def test_una_marca_que_pide_un_pago_con_un_enlace_ajeno_es_suplantacion_con_pedido():
+    texto = (
+        "Mibanco le aprobó un préstamo de S/ 5,000. Para el desembolso pague el seguro de "
+        "S/ 120 en https://mibanco-prestamo-pe.net/desembolso"
+    )
+    assert analizar_texto(texto, MARCAS_CON_MIBANCO).suplantacion_con_pedido
+
+
+@pytest.mark.parametrize("texto", [
+    # Sin enlace: un recordatorio del banco no se castiga por nombrar al banco.
+    "Mibanco: recuerda pagar tu cuota de S/ 300 antes del 15 de diciembre.",
+    # Con su enlace oficial.
+    "Mibanco: paga tu cuota de S/ 300 en https://www.mibanco.com.pe/pagos",
+    # Un enlace ajeno, pero sin pedir claves ni pago.
+    "Mibanco abrió una agencia nueva, mira el mapa en https://maps.example/agencia",
+])
+def test_no_es_suplantacion_con_pedido_sin_las_tres_cosas(texto):
+    assert not analizar_texto(texto, MARCAS_CON_MIBANCO).suplantacion_con_pedido

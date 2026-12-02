@@ -9,10 +9,12 @@ from analisis.heuristicas import (
     detectar_dominio_enganoso,
     detectar_dominio_parecido,
     detectar_ip_alternativa,
+    detectar_marca_en_nombre,
     detectar_senales,
     distancia_levenshtein,
     dominio_registrable,
     heuristica,
+    marca_imitada,
     separar_dominio,
 )
 from analisis.normalizacion import URLInvalida, normalizar
@@ -358,3 +360,51 @@ def test_devuelve_las_senales_en_el_orden_del_registro():
     senales = detectar_senales("http://192.0.2.10/verifica")
     orden = list(HEURISTICAS)
     assert senales == sorted(senales, key=orden.index)
+
+
+OFICIALES_PERU = ["bcp.com.pe", "viabcp.com", "yape.com.pe", "interbank.pe", "sunat.gob.pe"]
+
+
+@pytest.mark.parametrize(
+    ("dominio", "oficial"),
+    [
+        ("bcp-validacion-pe.com", "bcp.com.pe"),
+        ("yape-bono-pe.com", "yape.com.pe"),
+        ("interbank-seguro-pe.net", "interbank.pe"),
+        ("sunat-devolucion-pe.com", "sunat.gob.pe"),
+        ("www.bcp-validacion-pe.com", "bcp.com.pe"),
+    ],
+)
+def test_detecta_la_marca_con_otras_palabras_en_el_nombre_de_la_web(dominio, oficial):
+    assert detectar_marca_en_nombre(dominio, OFICIALES_PERU) == oficial
+    assert marca_imitada(dominio, OFICIALES_PERU) == oficial
+    assert "marca_en_dominio" in detectar_senales(f"https://{dominio}/", OFICIALES_PERU)
+
+
+@pytest.mark.parametrize(
+    "dominio",
+    [
+        # La marca pegada a otra palabra no es una palabra completa.
+        "abcperu.com",
+        "yapeo-facil.com",
+        # Una sola palabra: si se parece a la marca, lo ve dominio_parecido.
+        "bcp.net",
+        # Las webs oficiales y sus subdominios.
+        "bcp.com.pe",
+        "zonasegura.viabcp.com",
+        "sunat.gob.pe",
+    ],
+)
+def test_no_ve_la_marca_donde_no_esta_como_palabra_completa(dominio):
+    assert detectar_marca_en_nombre(dominio, OFICIALES_PERU) == ""
+    assert "marca_en_dominio" not in detectar_senales(f"https://{dominio}/", OFICIALES_PERU)
+
+
+def test_la_marca_delante_de_otra_web_no_se_cuenta_dos_veces():
+    senales = detectar_senales("https://bcp-seguro.bcp-validacion.com/", OFICIALES_PERU)
+    assert "marca_en_subdominio" in senales
+    assert "marca_en_dominio" not in senales
+
+
+def test_sin_catalogo_no_hay_marca_en_el_dominio():
+    assert "marca_en_dominio" not in detectar_senales("https://bcp-validacion-pe.com/")

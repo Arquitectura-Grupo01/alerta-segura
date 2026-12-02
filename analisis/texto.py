@@ -69,6 +69,8 @@ class ResultadoTexto:
     instrucciones_ocultas: bool
     # Cuántos números de teléfono trae. Los números no se guardan.
     telefonos: int
+    # Nombra una marca, pide claves o un pago y trae un enlace que no es de esa marca.
+    suplantacion_con_pedido: bool = False
 
 
 # --- Normalización ---------------------------------------------------------------
@@ -277,7 +279,8 @@ _URGENCIA = _reglas(
     r" (?:hoy|manana|pronto|en|dentro)",
     r"tiempo limitado|cupos limitados|plazo (?:maximo|limite|vence)",
     r"en un plazo (?:maximo )?de|fecha limite",
-    r"(?:dentro de|en|antes de) las? (?:proximas|siguientes) \d",
+    r"(?:dentro de|en|antes de) (?:las? (?:proximas|siguientes)|los? (?:proximos|siguientes))"
+    r" \d",
     r"antes de (?:que pasen )?\d{1,3} (?:horas|hrs|minutos)",
     r"accion (?:inmediata|requerida)|atencion inmediata",
     r"no lo dejes pasar",
@@ -288,6 +291,8 @@ _URGENCIA = _reglas(
 _APURO = _reglas(
     r"apurate|apurese|apurense|date prisa|dese prisa",
     r"cuanto antes|lo antes posible|lo mas pronto posible|a la brevedad|sin demora",
+    # «Antes de que venza» también se dice del recibo de la luz: solo cerca de una orden.
+    r"antes de que (?:se )?(?:venza|caduque|expire|termine el plazo)",
 )
 _IMPERATIVOS = (
     r"ingresa|ingrese|paga|pague|responde|responda|llama|llame|actua|actue|haz|haga"
@@ -801,6 +806,13 @@ def _marcas_mencionadas(copia: str, marcas: Mapping[str, tuple[str, ...]]) -> tu
 _ANTES_DE_PASADA = re.compile(r"(?<![^\W_])(?:al|del|en|por|con)(?: (?:el|la|mi|tu|su))? $")
 _LARGO_ANTES = 20
 
+# Marcas peruanas cuyo nombre es también una palabra de uso diario: «Claro, nos vemos»,
+# «mi prima», «integra el grupo», «el océano Pacífico». Sin enlaces ni otras señales, su
+# mención no cuenta. Se comparan ya normalizadas, sin tildes.
+MARCAS_CON_NOMBRE_COMUN = frozenset({
+    "claro", "compartamos", "confianza", "efectiva", "habitat", "integra", "pacifico", "prima",
+})
+
 
 def _de_pasada(copia: str, nombre: str) -> bool:
     """Todas las veces que aparece la marca, aparece como lugar o medio.
@@ -830,7 +842,8 @@ def _puntaje_marca(
         return None
     hosts = {_host(enlace) for enlace in _enlaces(visible, ENLACES_PARA_MARCAS)}
     if not hosts and not otras_senales and all(
-        _de_pasada(copia, nombre) for nombre in mencionadas
+        _de_pasada(copia, nombre) or normalizar_texto(str(nombre)) in MARCAS_CON_NOMBRE_COMUN
+        for nombre in mencionadas
     ):
         # Nombrar al banco donde uno cobró no es hablar en su nombre: sin enlaces ni otras
         # señales, la mención de pasada no cuenta como posible suplantación.
@@ -867,8 +880,17 @@ def analizar_texto(texto: str, marcas: Mapping[str, tuple[str, ...]]) -> Resulta
     patrones = _patrones(copia, sin_consejos)
     categorias = _categorias(copia, sin_consejos, patrones)
     mencionadas = _marcas_mencionadas(copia, marcas or {})
+    if categorias == ("urgencia",) and not (patrones or mencionadas or extraer_enlaces(texto, 1)):
+        # Apurar a alguien no es por sí solo una señal de estafa: «paga la luz antes de que
+        # venza», «responde ya, que pedimos la pizza». Cuenta junto a un pedido de datos o
+        # de dinero, un premio, una amenaza, una marca o un enlace.
+        categorias = ()
     constancia = bool(_CONSTANCIA.search(copia))
     ordenes = bool(_INSTRUCCIONES_OCULTAS.search(copia) or _MARCADORES_DE_MODELO.search(copia))
+    marca = _puntaje_marca(
+        visible, copia, mencionadas, marcas or {},
+        otras_senales=bool(categorias or patrones or constancia or ordenes),
+    )
     return ResultadoTexto(
         categorias=categorias,
         patrones=patrones,
@@ -878,11 +900,14 @@ def analizar_texto(texto: str, marcas: Mapping[str, tuple[str, ...]]) -> Resulta
             and {"urgencia", "amenaza"} & set(categorias)
         ),
         marcas=mencionadas,
-        marca=_puntaje_marca(
-            visible, copia, mencionadas, marcas or {},
-            otras_senales=bool(categorias or patrones or constancia or ordenes),
-        ),
+        marca=marca,
         constancia_de_pago=constancia,
         instrucciones_ocultas=ordenes,
         telefonos=_telefonos(visible),
+        # Con marca 60 y un enlace, ese enlace no es de la marca que el mensaje nombra.
+        suplantacion_con_pedido=bool(
+            marca == PUNTAJE_MARCA
+            and {"credenciales", "pago"} & set(categorias)
+            and _enlaces(visible, ENLACES_PARA_MARCAS)
+        ),
     )

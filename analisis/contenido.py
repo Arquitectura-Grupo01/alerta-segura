@@ -471,6 +471,7 @@ def _senales(tipo, reglas, revision, valor_marca) -> Senales | None:
         ingenieria_social=reglas.puntaje,
         marca=valor_marca,
         credenciales_con_urgencia=reglas.credenciales_con_urgencia,
+        suplantacion_con_pedido=reglas.suplantacion_con_pedido,
         instrucciones_ocultas=ordenes,
     )
 
