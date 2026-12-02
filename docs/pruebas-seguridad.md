@@ -70,6 +70,24 @@ Los dos hallazgos son de severidad baja. Ninguno estaba al alcance de una person
 
 No quedan hallazgos abiertos.
 
+## Evidencias del pipeline (tarea 59)
+
+El 2026-12-02 se abrieron tres PR de demostración que nunca se integran. Cada uno se cerró después de guardar el resultado del CI, y su rama se borró.
+
+| PR | Qué traía | Job que lo rechazó | Resultado |
+|---|---|---|---|
+| [#44](https://github.com/Arquitectura-Grupo01/alerta-segura/pull/44) | `cursor.execute` con SQL armado concatenando texto del usuario | `sast` | Bandit lo marcó con B608, severidad media, y terminó con exit code 1. Semgrep, con `p/python` y `p/django`, no lo marcó: el bloqueo depende de Bandit |
+| [#45](https://github.com/Arquitectura-Grupo01/alerta-segura/pull/45) | `mistune==0.8.4` en `requirements.txt` | `dependencias` e `imagen` | pip-audit encontró 30 vulnerabilidades conocidas. Trivy marcó la misma versión con vulnerabilidades HIGH que tienen parche. Los demás jobs pasaron |
+| [#46](https://github.com/Arquitectura-Grupo01/alerta-segura/pull/46) | Una `DATABASE_URL` de Neon inventada y su clave en `config/demo_secreto.py` | `secretos` | gitleaks encontró la clave con la regla `generic-api-key` (1 hallazgo, exit code 1). Push protection de GitHub no bloqueó el push |
+
+Lo que mostraron:
+
+- La primera versión del #45 usaba `requests==2.19.1` y fallaba en la instalación, antes de auditar, porque pip-audit exige `requests>=2.31`. Una demostración de dependencia vulnerable tiene que usar un paquete que ninguna herramienta del CI necesite.
+- gitleaks detectó la clave por su forma de clave genérica, no por la `DATABASE_URL`. Una URL de conexión sin la clave aparte podría pasar.
+- El job `secretos` revisa el historial de todas las ramas del repo, no solo la del PR. Mientras existió la rama del #46, el job falló también en el #44 y el #45. Por eso la rama de una demostración de secretos se borra apenas se guarda el resultado.
+
+Falta el reporte de ZAP, que el pipeline genera después de desplegar a Dev con un push a `main`.
+
 ## Lo que falta hacer contra Dev
 
 Estas pruebas no sustituyen la prueba contra Dev que pide el plan. Falta:
