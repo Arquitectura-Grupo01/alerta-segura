@@ -90,6 +90,7 @@ CONTROLES = (
     ".marca", ".nav a", ".campo input", ".boton-pegar", ".boton-analizar", ".detalle summary",
     ".situaciones a", ".pie-enlaces a", ".boton-avisar", ".boton-reporte", ".contacto-campo",
     ".guia-indice a", ".guia-ruta a", ".ajustes-abrir", ".ajustes-opcion", ".saltar",
+    ".archivo", ".boton-secundario", ".contenido-ver",
 )
 
 

@@ -157,6 +157,10 @@ WHITENOISE_ALLOW_ALL_ORIGINS = False
 # y un texto enmascarable 20 000). Django lo rechaza con 400 al leer el cuerpo. Los archivos
 # de más de 5 MB los corta core.middleware.LimiteDeTamanoMiddleware.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 128 * 1024
+# Una imagen subida se queda en memoria y nunca se escribe en un archivo temporal: el
+# cuerpo ya no pasa de 5 MB más un margen (core.middleware). Así no queda nada que borrar
+# en disco si el análisis falla (AGENTS.md: las capturas no se guardan).
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024 + 64 * 1024
 
 # Cuántos proxies confiables hay delante de la app, para sacar la IP del cliente de
 # X-Forwarded-For (core/entrada.py). 0 ignora la cabecera: en dev y en test cualquiera
@@ -178,6 +182,16 @@ PHISHTANK_APP_KEY = env("PHISHTANK_APP_KEY", default="")
 VIRUSTOTAL_API_KEY = env("VIRUSTOTAL_API_KEY", default="")
 URLSCAN_API_KEY = env("URLSCAN_API_KEY", default="")
 ABUSEIPDB_API_KEY = env("ABUSEIPDB_API_KEY", default="")
+
+# Servidor de inferencia con el modelo multimodal que lee las imágenes (tarea 51). Vacío =
+# apagado, como pide AGENTS.md. En desarrollo, Ollama en la misma máquina; en el despliegue,
+# el proxy de infra/inferencia/ en otra, con su token. Solo lo usa core.net.pedir_modelo:
+# el navegador nunca llega al modelo. Gunicorn corta a los 90 s (scripts/entrypoint.sh):
+# el plazo del modelo más el de los enlaces de una imagen deben caber ahí.
+ALERTA_MODELO_URL = env("ALERTA_MODELO_URL", default="")
+ALERTA_MODELO_NOMBRE = env("ALERTA_MODELO_NOMBRE", default="qwen3-vl:4b-instruct")
+ALERTA_MODELO_TOKEN = env("ALERTA_MODELO_TOKEN", default="")
+ALERTA_MODELO_SEGUNDOS = min(env.int("ALERTA_MODELO_SEGUNDOS", default=25), 45)
 
 LOGGING = {
     "version": 1,

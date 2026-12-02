@@ -75,6 +75,11 @@ class Analisis(models.Model):
     def __str__(self):
         return f"{self.dominio} ({self.get_nivel_display()})"
 
+    @property
+    def nivel_clave(self) -> str:
+        """Nombre corto del nivel para clases CSS e íconos, como `Nivel.clave`."""
+        return Nivel(self.nivel).clave
+
     def save(self, *args, **kwargs):
         # La regla vive en el modelo para que ningún camino guarde la URL de un resultado leve.
         if self.nivel < Nivel.PELIGROSO:
