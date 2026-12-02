@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %}{{ nivel.texto }}. Resultado del análisis en Alerta Segura{% endblock %}
+{% block titulo %}{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}. Resultado del análisis en Alerta Segura{% endblock %}
 {% block cabeza %}<meta name="robots" content="noindex">{% endblock %}
 
 {% block contenido %}
@@ -13,10 +13,11 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
 <section class="pagina-resultado" aria-labelledby="resultado-nivel">
   <div class="contenedor">
     <p class="resultado-contexto">Resultado del análisis</p>
-    <article class="resultado resultado-principal nivel-{{ nivel.clave }}">
+    {# Sin nivel (motor.estado): la cabecera dice qué pasó, sin color ni ícono de riesgo. #}
+    <article class="resultado resultado-principal nivel-{{ clave }}">
       <div class="resultado-nivel">
-        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ nivel.clave }}"/></svg>
-        <h1 class="resultado-palabra" id="resultado-nivel">{{ nivel.texto }}</h1>
+        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ clave }}"/></svg>
+        <h1 class="resultado-palabra" id="resultado-nivel">{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}</h1>
         <p class="resultado-dominio resultado-tipo"><span class="oculto">Qué revisamos: </span>{{ tipo }}</p>
       </div>
       <div class="resultado-cuerpo">
@@ -69,9 +70,9 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
           <ul class="contenido-enlaces">
             {% for enlace in enlaces %}
             <li class="nivel-{{ enlace.nivel_clave }}">
-              <span class="contenido-enlace-nivel"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="#i-{{ enlace.nivel_clave }}"/></svg>{{ enlace.get_nivel_display }}</span>
+              <span class="contenido-enlace-nivel"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="#i-{{ enlace.nivel_clave }}"/></svg>{% if enlace.nivel is not None %}{{ enlace.get_nivel_display }}{% else %}{{ enlace.get_estado_display }}{% endif %}</span>
               <span class="contenido-destino mono">{{ enlace.dominio }}</span>
-              <a class="contenido-ver" href="{% url 'resultado' enlace.publico %}">Ver por qué<span class="oculto"> salió {{ enlace.get_nivel_display }} {{ enlace.dominio }}</span></a>
+              <a class="contenido-ver" href="{% url 'resultado' enlace.publico %}">Ver por qué<span class="oculto"> salió {% if enlace.nivel is not None %}{{ enlace.get_nivel_display }}{% else %}{{ enlace.get_estado_display }}{% endif %} {{ enlace.dominio }}</span></a>
             </li>
             {% endfor %}
           </ul>

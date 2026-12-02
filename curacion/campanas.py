@@ -33,8 +33,12 @@ PERMISO = "curacion.change_campana"
 
 
 def puede_agrupar(analisis) -> bool:
-    """Seguro no crea campañas; el resto necesita alguna evidencia de agrupación."""
-    if analisis.nivel < Nivel.TEN_CUIDADO:
+    """Seguro no crea campañas; el resto necesita alguna evidencia de agrupación.
+
+    Un análisis sin nivel (un saludo, una foto sin relación, un dominio que no existe sin
+    otra evidencia) tampoco: no hay nada sospechoso que agrupar.
+    """
+    if analisis.nivel is None or analisis.nivel < Nivel.TEN_CUIDADO:
         return False
     return bool(
         analisis.huella is not None

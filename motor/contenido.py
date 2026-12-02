@@ -185,6 +185,9 @@ class ExplicacionContenido:
     # (clave, frase) de la modalidad de estafa que sugieren las reglas.
     modalidad: tuple[str, str] | None = None
     indicadores: tuple[str, ...] = field(default=())
+    # Palabra de la cabecera cuando el análisis no da nivel, como «Nada que analizar».
+    # None si hay nivel: la cabecera muestra el nivel.
+    etiqueta: str | None = None
 
 
 def explicar_contenido(

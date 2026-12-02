@@ -13,6 +13,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 
 from core.roles import es_administrador
+from motor.estado import NOMBRE_ESTADO
 
 from . import estadisticas, graficos
 from .formularios import FormularioFiltros
@@ -33,6 +34,8 @@ COLUMNAS_CSV = (
     ("modalidad", "Modalidad"),
     ("desde_cache", "Desde la caché"),
     ("version_reglas", "Versión de reglas"),
+    # Al final, para no mover las columnas que ya usaba quien abre el archivo.
+    ("estado", "Estado del análisis"),
 )
 
 
@@ -105,7 +108,9 @@ def _filas_csv(consulta):
         fila["fecha"] = timezone.localtime(fila["fecha"], estadisticas.LIMA).strftime(
             "%Y-%m-%d %H:%M",
         )
-        fila["nivel"] = niveles.get(fila["nivel"], fila["nivel"])
+        # Sin nivel: un saludo, una foto sin relación o un dominio que no existe.
+        fila["nivel"] = niveles.get(fila["nivel"], "Sin nivel")
+        fila["estado"] = NOMBRE_ESTADO.get(fila["estado"], fila["estado"])
         fila["desde_cache"] = "sí" if fila["desde_cache"] else "no"
         yield escritor.writerow([_celda(fila[campo]) for campo in campos])
 

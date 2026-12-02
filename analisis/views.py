@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET, require_POST
 from analisis import contenido as analisis_de_contenido
 from analisis.imagen import MAX_BYTES as MAX_BYTES_IMAGEN
 from analisis.imagen import VACIA, ImagenInvalida
-from analisis.models import Analisis
+from analisis.models import NIVEL_NEUTRO, Analisis
 from analisis.normalizacion import LARGO_MAXIMO, URLInvalida, normalizar
 from analisis.orquestador import (
     Ocupado,
@@ -19,6 +19,7 @@ from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
 from core.ubicacion import departamento_de
 from motor.contenido import NOMBRE_TIPO, explicar_contenido, nombres_de_indicadores
+from motor.estado import ETIQUETA, Estado, nivel_visible
 from motor.explicacion import (
     NOTA_FUENTES,
     OCUPADO,
@@ -119,6 +120,9 @@ def resultado(request, publico):
         return _resultado_de_contenido(request, analisis)
     # Con las mismas señales y la misma versión de reglas, el motor da el mismo veredicto.
     veredicto = calcular(senales_de(analisis), version(analisis.version_reglas))
+    # El estado decide si el nivel se muestra: sin evidencia, un dominio que no existe
+    # o una página que no responde no reciben nivel (motor.estado).
+    nivel = nivel_visible(analisis.estado, veredicto)
     recorrido = Recorrido(analisis.redirecciones, analisis.dominio_origen)
     explicacion = explicar(
         veredicto,
@@ -132,14 +136,17 @@ def resultado(request, publico):
     segundos = (timezone.now() - analisis.fecha_analisis).total_seconds()
     contexto = {
         "veredicto": veredicto,
-        "nivel": veredicto.nivel,
+        "nivel": nivel,
+        "clave": _clave(nivel),
+        "etiqueta": _etiqueta(nivel, explicacion.etiqueta, analisis.estado),
         "explicacion": explicacion,
         "nota_fuentes": NOTA_FUENTES,
         "dominio": analisis.dominio,
-        "aviso": aviso_para_compartir(veredicto, analisis.dominio),
+        # Sin nivel no hay nada que avisar a un familiar.
+        "aviso": aviso_para_compartir(veredicto, analisis.dominio) if nivel is not None else "",
         "fecha": analisis.fecha_analisis,
         "hace": hace_cuanto(segundos) if analisis.desde_cache else "",
-        "mostrar_guia": veredicto.nivel >= Nivel.TEN_CUIDADO,
+        "mostrar_guia": _mostrar_guia(nivel),
         "publico": analisis.publico,
         # Tras enviar un reporte, la página agradece en lugar de mostrar otra vez las opciones.
         "reporte": _reporte_recibido(request),
@@ -156,10 +163,13 @@ def _resultado_de_contenido(request, analisis: Analisis):
     contenido = analisis_de_contenido.contenido_para_explicar(analisis)
     visible = analisis_de_contenido.visible_de(analisis)
     nombres = nombres_de_indicadores()
+    explicacion = explicar_contenido(nivel, contenido, propio)
     contexto = {
         "nivel": nivel,
+        "clave": _clave(nivel),
+        "etiqueta": _etiqueta(nivel, explicacion.etiqueta, analisis.estado),
         "tipo": NOMBRE_TIPO.get(contenido.tipo, ""),
-        "explicacion": explicar_contenido(nivel, contenido, propio),
+        "explicacion": explicacion,
         "enlaces": analisis.enlaces.order_by("-nivel", "pk"),
         "qr": visible.get("qr", []),
         "citas": [
@@ -169,13 +179,30 @@ def _resultado_de_contenido(request, analisis: Analisis):
         "extracto": visible.get("extracto", ""),
         "modelo": analisis.contenido.get("modelo") or {},
         "fecha": analisis.fecha_analisis,
-        "mostrar_guia": nivel >= Nivel.TEN_CUIDADO,
+        "mostrar_guia": _mostrar_guia(nivel),
         "publico": analisis.publico,
         "reporte": _reporte_recibido(request),
     }
     respuesta = render(request, "resultado_contenido.html", contexto)
     respuesta["Cache-Control"] = "no-store"
     return respuesta
+
+
+def _clave(nivel: Nivel | None) -> str:
+    """Clase CSS e ícono del resultado: el del nivel o el neutro si no hay nivel."""
+    return nivel.clave if nivel is not None else NIVEL_NEUTRO
+
+
+def _etiqueta(nivel: Nivel | None, propia: str | None, estado: str) -> str:
+    """Palabra de la cabecera sin nivel: la de la explicación o la del estado."""
+    if nivel is not None:
+        return ""
+    return propia or ETIQUETA[Estado(estado)]
+
+
+def _mostrar_guia(nivel: Nivel | None) -> bool:
+    """La guía para quien ya hizo clic aparece desde Ten cuidado, nunca sin nivel."""
+    return nivel is not None and nivel >= Nivel.TEN_CUIDADO
 
 
 def _reporte_recibido(request) -> str:

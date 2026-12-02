@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block titulo %}{{ nivel.texto }}. Resultado del análisis en Alerta Segura{% endblock %}
+{% block titulo %}{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}. Resultado del análisis en Alerta Segura{% endblock %}
 {% block cabeza %}<meta name="robots" content="noindex">{% endblock %}
 {% block scripts %}{% if aviso %}<script src="{% static 'js/resultado.js' %}" defer></script>{% endif %}{% endblock %}
 
@@ -11,10 +11,11 @@
 <section class="pagina-resultado" aria-labelledby="resultado-nivel">
   <div class="contenedor">
     <p class="resultado-contexto">{% if hace %}Analizado {{ hace }}{% else %}Resultado del análisis{% endif %}</p>
-    <article class="resultado resultado-principal nivel-{{ nivel.clave }}">
+    {# Sin nivel (motor.estado): la cabecera dice qué pasó, sin color ni ícono de riesgo. #}
+    <article class="resultado resultado-principal nivel-{{ clave }}">
       <div class="resultado-nivel">
-        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ nivel.clave }}"/></svg>
-        <h1 class="resultado-palabra" id="resultado-nivel">{{ nivel.texto }}</h1>
+        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ clave }}"/></svg>
+        <h1 class="resultado-palabra" id="resultado-nivel">{% if nivel is not None %}{{ nivel.texto }}{% else %}{{ etiqueta }}{% endif %}</h1>
         <p class="resultado-dominio"><span class="oculto">Web que abre el enlace: </span>{{ dominio }}</p>
       </div>
       <div class="resultado-cuerpo">

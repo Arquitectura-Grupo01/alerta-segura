@@ -429,6 +429,9 @@ class Explicacion:
     modalidad: tuple[str, str] | None = None
     # La marca imitada y sus canales oficiales, si se muestran.
     marca: Marca | None = None
+    # Palabra de la cabecera cuando el análisis no da nivel (`motor.estado.nivel_visible`),
+    # como «Dominio no encontrado». None si hay nivel: la cabecera muestra el nivel.
+    etiqueta: str | None = None
 
 
 def explicar(
