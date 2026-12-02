@@ -5,4 +5,4 @@ pytest-cov~=7.1
 ruff~=0.17
 bandit~=1.9
 pip-audit~=2.10
-semgrep~=1.183
+semgrep~=1.187
