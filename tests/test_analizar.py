@@ -102,6 +102,7 @@ def test_el_resultado_no_usa_scripts_ni_estilos_en_linea(client):
     # ninguno va escrito en la página.
     assert re.findall(r"<script[^>]*>", html, flags=re.IGNORECASE) == [
         '<script src="/static/js/accesibilidad.js">',
+        '<script src="/static/js/pwa.js" defer>',
         '<script src="/static/js/resultado.js" defer>',
     ]
     assert not re.search(r"<style", html, flags=re.IGNORECASE)

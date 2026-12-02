@@ -86,6 +86,10 @@ Probado con claves reales el 2026-11-13, salvo PhishTank, que no tiene clave. De
 
 El detalle técnico del resultado muestra lo que contó cada fuente, en tres grupos: con evidencia, sin reportes y las que no respondieron. Según la fuente son los antivirus que la marcan, el tipo de amenaza, la marca imitada, las fechas, los reportes de abuso del servidor y dónde está alojado. Un dato que la fuente no trae no deja una línea vacía. Ese detalle es de terceros: se guarda solo en la caché técnica durante 24 h y nunca en `Analisis` ni en la caché de resultados. Pasado ese plazo, el resultado muestra solo el estado de cada fuente.
 
+## Licencias de terceros
+
+- **Ubicación aproximada por IP:** `core/datos/ip_departamento_pe.csv.gz` se genera con `scripts/generar_ip_departamento.py` a partir de la base gratuita [IP to City Lite](https://db-ip.com/db/download/ip-to-city-lite) de [DB-IP.com](https://db-ip.com), licencia CC BY 4.0. Solo conserva los rangos de Perú y el departamento. La búsqueda es local: la IP no sale del servidor ni se guarda. El departamento es aproximado (una conexión móvil suele aparecer como Lima). Lima se parte en «Lima Metropolitana» (Lima Province y la ciudad) y «Lima provincias» (Lima region); Callao va aparte.
+
 ## Requisitos previos
 
 - Python 3.12, la versión de la imagen (`python:3.12-slim`), del CI y del `target-version` de ruff en `pyproject.toml`.
@@ -224,6 +228,7 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 │   ├── decisiones.md       # decisiones del equipo y pendientes
 │   └── incidentes.md       # respuesta a incidentes y restauración de la base
 ├── scripts/
+│   ├── generar_ip_departamento.py  # regenera core/datos/ip_departamento_pe.csv.gz
 │   ├── entrypoint.sh       # migraciones y Gunicorn al arrancar en Render
 │   ├── init_postgres.sql   # rol de la app sin superusuario (local y CI)
 │   └── smoke.sh            # smoke test posterior a cada despliegue

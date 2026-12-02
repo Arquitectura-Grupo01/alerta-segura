@@ -86,7 +86,8 @@ def test_la_guia_no_usa_jerga_ni_scripts_ni_estilos_en_linea(html):
     assert terminos_prohibidos(_visible(html)) == []
     # Solo se permite el script propio de las preferencias de lectura, cargado desde un archivo.
     assert re.findall(r"<script[^>]*>", html, flags=re.IGNORECASE) == [
-        '<script src="/static/js/accesibilidad.js">'
+        '<script src="/static/js/accesibilidad.js">',
+        '<script src="/static/js/pwa.js" defer>',
     ]
     assert not re.search(r"<style|\sstyle=|\son[a-z]+=", html, flags=re.IGNORECASE)
 

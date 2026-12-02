@@ -8,6 +8,8 @@ from curacion import views as curacion
 
 urlpatterns = [
     path("", views.inicio, name="inicio"),
+    path("manifest.webmanifest", views.manifiesto, name="manifiesto"),
+    path("sw.js", views.service_worker, name="service_worker"),
     path("analizar/", analisis.analizar, name="analizar"),
     path("resultado/<uuid:publico>/", analisis.resultado, name="resultado"),
     path("resultado/<uuid:publico>/reporte/", curacion.reportar, name="reportar"),
