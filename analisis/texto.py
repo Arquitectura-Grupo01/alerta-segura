@@ -317,8 +317,9 @@ _PREMIO = _reglas(
     r"|beneficiad[oa]s?|favorecid[oa]s?|premiad[oa]s?|preaprobad[oa]s?)",
     r"(?:fuiste|fue|eres|es) (?:el |la |uno de los |una de las )?(?:seleccionad[oa]"
     r"|elegid[oa]|beneficiad[oa]|favorecid[oa]|afortunad[oa])",
-    r"ganaste (?:un|una|el|la|s/|\d)",
-    r"gano (?:un|una|el|la) (?:premio|sorteo|bono|celular|auto|moto|viaje|canasta)",
+    r"ganaste (?:s/|\$|\d)",
+    r"(?:ganaste|gano) (?:un|una|el|la) (?:premio|sorteo|bono|celular|auto|moto|viaje"
+    r"|canasta|vale|televisor|smartphone|iphone)",
     r"bono|bonos|beneficiari[oa]s?",
     r"(?:te|le|les) (?:regala|regalamos|obsequia|obsequiamos)",
     r"(?:reclam|cobr|recib|canje)[a-z]{0,4} (?:tu|su|el|la|sus|tus) (?:premio|bono"
@@ -405,6 +406,12 @@ _PAGO_A_UNA_CUENTA = re.compile(
     + r"(?: [^\W_]{1,20})? (?:al|a este|a la cuenta|a mi cuenta|a nuestra cuenta"
     r"|al numero|a mi numero|a nombre de|en la cuenta)" + _FIN
 )
+# «Si no paga hoy», «deposite de inmediato»: el pedido de pago con un plazo encima.
+_PAGO_CON_PLAZO = re.compile(
+    _INICIO + "(?:" + _VERBOS_DE_DINERO[0] + ")" + _FIN
+    + r"(?: [^\W_]{1,20})? (?:hoy|ahora|ya|de inmediato|inmediatamente|cuanto antes"
+    r"|lo antes posible|antes de)" + _FIN
+)
 _PAGO = _reglas(
     r"pago (?:adelantado|por adelantado|previo|anticipado|unico|inicial|pendiente"
     r"|vencido|atrasado)",
@@ -479,7 +486,8 @@ _PRESTAMO_FACIL = _reglas(
 _LIKES = _reglas(
     r"like|likes|me gusta|dar like|dando like|dale like",
     r"seguir (?:cuentas|canales|paginas|perfiles)|ver videos|reproducir videos|resenas",
-    r"calificar (?:productos|hoteles|restaurantes|apps|aplicaciones)",
+    r"(?:calificar|califica|calificando) (?:productos|hoteles|restaurantes|apps"
+    r"|aplicaciones)",
 )
 _PAGA_POR_TAREA = _reglas(
     r"gana[a-z]{0,3}|ganancias?|pago|pagamos|pagan|paga|pagaremos|comision[a-z]{0,2}"
@@ -687,6 +695,7 @@ def _categorias(copia: str, sin_consejos: str, patrones: tuple[str, ...]) -> tup
             _PEDIDO_DE_PAGO.search(sin_consejos)
             or _PEDIDO_DE_ENTREGA.search(sin_consejos)
             or _PAGO_A_UNA_CUENTA.search(sin_consejos)
+            or _PAGO_CON_PLAZO.search(sin_consejos)
             or _PAGO.search(sin_consejos)
         ),
     }
