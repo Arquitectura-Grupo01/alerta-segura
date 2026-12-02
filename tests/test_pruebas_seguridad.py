@@ -390,6 +390,21 @@ def test_ninguna_pagina_de_la_consola_devuelve_html_hostil_sin_escapar(consola_c
     assert revisadas > 15
 
 
+@pytest.mark.django_db
+def test_un_administrador_no_ve_el_secreto_totp_de_otra_cuenta(ingresar_consola):
+    # Con el secreto o el QR, un administrador podría generar los códigos de otro.
+    from django_otp.plugins.otp_totp.models import TOTPDevice
+
+    admin, _, _ = crear_cuenta_interna("admin-totp", CLAVE, ADMINISTRADOR)
+    otra, _, _ = crear_cuenta_interna("analista-totp", CLAVE, ADMINISTRADOR)
+    ajeno = TOTPDevice.objects.get(user=otra)
+    consola = ingresar_consola(admin)
+    for vista in ("admin:otp_totp_totpdevice_config", "admin:otp_totp_totpdevice_qrcode"):
+        assert consola.get(reverse(vista, args=[ajeno.pk])).status_code == 403
+        # Un número que no existe tampoco da 500: antes la vista hacía get() sin 404.
+        assert consola.get(reverse(vista, args=[ajeno.pk + 1000])).status_code == 403
+
+
 # --- CSRF (WSTG-SESS-05, ASVS 4.2.2) --------------------------------------------------------
 
 

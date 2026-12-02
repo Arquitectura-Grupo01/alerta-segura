@@ -129,6 +129,11 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 # Nombre que muestra la app del autenticador junto a la cuenta.
 OTP_TOTP_ISSUER = "Alerta Segura"
+# El admin de django-otp muestra el secreto TOTP y su QR de cualquier cuenta a quien puede
+# ver dispositivos: con eso un administrador podría generar los códigos de otro. Las cuentas
+# se configuran con `crear_cuenta_interna` y `reiniciar_totp`, así que esas vistas responden
+# 403. Es un control de seguridad: no se lee de una variable de entorno.
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
 
 # Ruta del admin configurable: /admin/ recibe escaneo automatizado constante.
 ADMIN_PATH = env("DJANGO_ADMIN_PATH", default="admin/")
