@@ -76,6 +76,24 @@ ALERTA_MODELO_TOKEN=<el mismo valor de TOKEN_INFERENCIA>
 ALERTA_MODELO_SEGUNDOS=40
 ```
 
+## Despliegue en Modal
+
+Render no tiene GPU. `modal_app.py` corre el mismo Ollama y el mismo modelo en una GPU L4 de Modal, con el contrato del proxy: solo `POST /api/chat` con el token, cuerpos de 4 MB como máximo y 404 para todo lo demás. Ollama escucha solo dentro del contenedor.
+
+Modal cobra la GPU por segundo, no por token. El plan Starter trae 30 dólares de crédito al mes. El contenedor se apaga tras 60 s sin pedidos y nunca hay más de uno encendido. El primer pedido después de apagarse espera el arranque y la carga del modelo; si tarda más que `ALERTA_MODELO_SEGUNDOS`, ese análisis sigue sin el modelo y el QR y los enlaces se revisan igual.
+
+```bash
+pip install modal
+modal token new                                              # enlaza la cuenta en el navegador
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # el token
+modal secret create alerta-inferencia TOKEN_INFERENCIA=<el token>
+cd infra/inferencia
+modal run modal_app.py::descargar                            # una vez: baja el modelo al volumen
+modal deploy modal_app.py                                    # muestra la dirección https://...modal.run
+```
+
+En Render, en Dev y en Prod: `ALERTA_MODELO_URL` con la dirección que mostró `modal deploy`, `ALERTA_MODELO_TOKEN` con el mismo token, `ALERTA_MODELO_NOMBRE=qwen3-vl:4b-instruct` y `ALERTA_MODELO_SEGUNDOS=40`. La comprobación es la de la sección siguiente.
+
 ## Cómo comprobarlo
 
 ```bash
