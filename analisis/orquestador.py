@@ -27,6 +27,7 @@ from analisis.heuristicas import (
     contexto_de,
     detectar_senales,
     marca_en_ruta,
+    marca_en_usuario,
     marca_imitada,
 )
 from analisis.huella import patron_de_ruta
@@ -152,6 +153,7 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
     imitado = (
         marca_imitada(dominio, oficiales)
         or marca_imitada(enlace.dominio, oficiales)
+        or marca_en_usuario(enlace.original, oficiales)
         or _marca_en_ruta(encontradas, [enlace, *([final] if final else [])], oficiales)
     )
     marca_suplantada = marcas.get(imitado, "")

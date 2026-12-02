@@ -8,12 +8,15 @@ from analisis.heuristicas import (
     detectar_alfabetos_mezclados,
     detectar_dominio_enganoso,
     detectar_dominio_parecido,
+    detectar_homografo,
     detectar_ip_alternativa,
     detectar_marca_en_nombre,
     detectar_senales,
     distancia_levenshtein,
     dominio_registrable,
+    esqueleto,
     heuristica,
+    marca_en_usuario,
     marca_imitada,
     separar_dominio,
 )
@@ -408,3 +411,36 @@ def test_la_marca_delante_de_otra_web_no_se_cuenta_dos_veces():
 
 def test_sin_catalogo_no_hay_marca_en_el_dominio():
     assert "marca_en_dominio" not in detectar_senales("https://bcp-validacion-pe.com/")
+
+
+
+def test_el_esqueleto_cambia_las_letras_de_otro_alfabeto_por_su_gemela_latina():
+    # «viаbcp.com» con una «а» cirílica llega en punycode.
+    assert esqueleto("www.xn--vibcp-5ve.com") == "www.viabcp.com"
+    assert esqueleto("viabcp.com") == "viabcp.com"
+
+
+@pytest.mark.parametrize("dominio", ["www.xn--vibcp-5ve.com", "xn--vibcp-5ve.com"])
+def test_detecta_un_homografo_de_una_web_oficial(dominio):
+    assert detectar_homografo(dominio, OFICIALES_PERU) == "viabcp.com"
+    assert marca_imitada(dominio, OFICIALES_PERU) == "viabcp.com"
+    senales = detectar_senales(f"https://{dominio}/", OFICIALES_PERU)
+    assert "homografo_de_marca" in senales
+    assert "dominio_parecido" not in senales
+
+
+def test_un_dominio_con_tildes_legitimo_no_es_homografo():
+    assert detectar_homografo("xn--caete-0qa.gob.pe", OFICIALES_PERU) == ""
+
+
+@pytest.mark.parametrize("enlace", [
+    "https://www.viabcp.com@login-seguro.example/acceso",
+    "https://bcp:clave@login-seguro.example/",
+])
+def test_detecta_la_marca_antes_de_la_arroba(enlace):
+    assert marca_en_usuario(enlace, OFICIALES_PERU) in ("viabcp.com", "bcp.com.pe")
+    assert "marca_en_usuario" in detectar_senales(enlace, OFICIALES_PERU)
+
+
+def test_una_arroba_sin_marca_no_imita_a_nadie():
+    assert marca_en_usuario("https://usuario@web.example/", OFICIALES_PERU) == ""

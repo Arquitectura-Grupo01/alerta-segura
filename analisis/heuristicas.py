@@ -251,10 +251,27 @@ def _marca_en_dominio(contexto: Contexto) -> bool:
     return bool(detectar_marca_en_nombre(contexto.dominio, contexto.oficiales))
 
 
+@heuristica("homografo_de_marca")
+def _homografo_de_marca(contexto: Contexto) -> bool:
+    return bool(contexto.oficiales) and not contexto.es_ip and bool(
+        detectar_homografo(contexto.dominio, contexto.oficiales)
+    )
+
+
 @heuristica("dominio_parecido")
 def _dominio_parecido(contexto: Contexto) -> bool:
-    return bool(contexto.oficiales) and not contexto.es_ip and bool(
-        detectar_dominio_parecido(contexto.dominio, contexto.oficiales)
+    if not contexto.oficiales or contexto.es_ip:
+        return False
+    if detectar_homografo(contexto.dominio, contexto.oficiales):
+        # Ya lo cuenta homografo_de_marca: es la misma imitación, más grave.
+        return False
+    return bool(detectar_dominio_parecido(contexto.dominio, contexto.oficiales))
+
+
+@heuristica("marca_en_usuario")
+def _marca_en_usuario(contexto: Contexto) -> bool:
+    return bool(contexto.oficiales) and bool(
+        marca_en_usuario(contexto.original, contexto.oficiales)
     )
 
 
@@ -334,6 +351,81 @@ def detectar_dominio_enganoso(dominio: str, dominios_oficiales: Iterable[str]) -
         if len(marca) >= 3 and marca in palabras:
             return ["marca_en_subdominio"]
     return []
+
+
+# Letras de otros alfabetos que se ven como una latina. Es la parte de las tablas de
+# confusión de Unicode (UTS #39) que sirve para imitar dominios de marcas peruanas.
+_GEMELAS_LATINAS = str.maketrans({
+    # Cirílico
+    "а": "a", "в": "b", "е": "e", "ё": "e", "һ": "h", "і": "i", "ї": "i", "ј": "j",
+    "к": "k", "ӏ": "l", "м": "m", "н": "h", "о": "o", "р": "p", "ԛ": "q", "г": "r",
+    "ѕ": "s", "т": "t", "у": "y", "ѵ": "v", "ԝ": "w", "х": "x", "ԁ": "d", "с": "c",
+    "ь": "b", "п": "n",
+    # Griego
+    "α": "a", "β": "b", "ε": "e", "η": "n", "ι": "i", "κ": "k", "ν": "v", "ο": "o",
+    "ρ": "p", "τ": "t", "υ": "u", "χ": "x", "ω": "w",
+    # Latinas que se confunden con otras
+    "ı": "i", "ȷ": "j", "ɡ": "g", "ɩ": "i", "ℓ": "l",
+})
+
+
+def esqueleto(dominio: str) -> str:
+    """El dominio como lo ve una persona: sin punycode, sin tildes y con las letras de otros
+    alfabetos cambiadas por su gemela latina. `xn--vibcp-5ve.com` (con una «а» cirílica)
+    da `viabcp.com`."""
+    etiquetas = []
+    for etiqueta in _limpiar(dominio).split("."):
+        if etiqueta.startswith("xn--"):
+            try:
+                etiqueta = etiqueta.encode("ascii").decode("idna")
+            except UnicodeError:
+                pass
+        etiquetas.append(etiqueta)
+    texto = unicodedata.normalize("NFKC", ".".join(etiquetas)).lower()
+    texto = texto.translate(_GEMELAS_LATINAS)
+    return "".join(
+        letra for letra in unicodedata.normalize("NFD", texto)
+        if not unicodedata.combining(letra)
+    )
+
+
+def detectar_homografo(dominio: str, dominios_oficiales: Iterable[str]) -> str:
+    """El dominio oficial que `dominio` escribe con letras de otro alfabeto.
+
+    Se ve igual que el oficial, letra por letra, pero es otra web: `viаbcp.com` con una
+    «а» cirílica imita a `viabcp.com`. Vacío si no imita a ninguno o si es oficial.
+    """
+    dominio = _limpiar(dominio)
+    oficiales = [_limpiar(oficial) for oficial in dominios_oficiales]
+    if any(_pertenece(dominio, oficial) for oficial in oficiales):
+        return ""
+    visto = esqueleto(dominio)
+    if visto == dominio:
+        return ""
+    for oficial in oficiales:
+        if _pertenece(visto, oficial) or dominio_registrable(visto) == dominio_registrable(
+            oficial
+        ):
+            return oficial
+    return ""
+
+
+def marca_en_usuario(original: str, dominios_oficiales: Iterable[str]) -> str:
+    """El dominio oficial que el enlace pone antes de una «@».
+
+    En `https://www.viabcp.com@otra-web.example/` el navegador abre `otra-web.example`: lo de
+    antes de la «@» es un usuario. Vacío si no hay «@» o no nombra a ninguna marca.
+    """
+    usuario, arroba, _ = _autoridad(original).rpartition("@")
+    if not arroba or not usuario:
+        return ""
+    texto = unquote(usuario).lower()
+    partes = set(re.split(r"[^a-z0-9]+", texto))
+    for oficial in (_limpiar(oficial) for oficial in dominios_oficiales):
+        marca = _etiqueta_principal(oficial)
+        if oficial in texto or (len(marca) >= 3 and marca in partes):
+            return oficial
+    return ""
 
 
 def detectar_marca_en_nombre(dominio: str, dominios_oficiales: Iterable[str]) -> str:
@@ -418,6 +510,7 @@ def marca_imitada(dominio: str, dominios_oficiales: Iterable[str]) -> str:
         if (
             detectar_dominio_enganoso(dominio, [oficial])
             or detectar_marca_en_nombre(dominio, [oficial])
+            or detectar_homografo(dominio, [oficial])
             or detectar_dominio_parecido(dominio, [oficial])
         ):
             return _limpiar(oficial)

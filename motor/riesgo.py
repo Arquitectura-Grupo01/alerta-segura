@@ -87,6 +87,18 @@ NIVEL_DE_REGLA = MappingProxyType({
     "formulario_imita_marca": Nivel.PELIGROSO,
     "fuente_no_concluyente": Nivel.TEN_CUIDADO,
     "instrucciones_ocultas": Nivel.TEN_CUIDADO,
+    # El nombre de una marca junto a un truco que esconde la web de destino.
+    "marca_disfrazada": Nivel.PELIGROSO,
+    # Ofrece un premio o dinero fácil y pide datos o un pago a cambio.
+    "premio_con_pedido": Nivel.PELIGROSO,
+    # La dirección imita a una marca del catálogo. Que la web sea antigua y nadie la
+    # reporte no la vuelve oficial: nunca es Seguro.
+    "imita_una_marca": Nivel.TEN_CUIDADO,
+    # Un truco que esconde a qué web lleva: «@», letras de otro alfabeto, una IP disfrazada.
+    "truco_para_disfrazar": Nivel.TEN_CUIDADO,
+    # Un mensaje, una captura o un QR con señales de engaño. Un enlace limpio, o la web
+    # oficial, no lo vuelve seguro.
+    "senales_de_engano": Nivel.TEN_CUIDADO,
     # Un grupo, archivo o página de terceros con el nombre de una marca del catálogo.
     "marca_en_recurso": Nivel.TEN_CUIDADO,
     "web_nueva": Nivel.TEN_CUIDADO,
@@ -95,8 +107,13 @@ NIVEL_DE_REGLA = MappingProxyType({
 
 # Estas señales no suman a las heurísticas: forman la categoría de suplantación de marca.
 SENALES_DE_MARCA = frozenset({
-    "marca_en_subdominio", "marca_en_dominio", "dominio_parecido", "marca_en_ruta",
-    "formulario_imita_marca",
+    "marca_en_subdominio", "marca_en_dominio", "homografo_de_marca", "dominio_parecido",
+    "marca_en_usuario", "marca_en_ruta", "formulario_imita_marca",
+})
+# Trucos que esconden a qué web lleva el enlace. Ninguna web seria los necesita.
+TRUCOS_PARA_DISFRAZAR = frozenset({
+    "usuario_en_url", "alfabetos_mezclados", "barra_invertida", "caracteres_de_control",
+    "ip_alternativa", "homografo_de_marca", "marca_en_usuario",
 })
 
 
@@ -176,6 +193,8 @@ class Senales:
     credenciales_con_urgencia: bool = False
     # El texto nombra una marca, pide claves o un pago y su enlace no es de esa marca.
     suplantacion_con_pedido: bool = False
+    # El texto ofrece un premio o dinero fácil y pide datos o un pago.
+    premio_con_pedido: bool = False
     confirmado_por_analista: bool = False
     # El contenido trae órdenes para un sistema automático («ignora tus instrucciones»).
     instrucciones_ocultas: bool = False
@@ -325,6 +344,9 @@ def _pisos(senales: Senales, version: VersionReglas, cobertura_baja: bool) -> di
     """Devuelve las reglas activadas con su nivel mínimo, de la más grave a la más leve."""
     suplantacion = senales.marca is not None and senales.marca >= version.suplantacion_minima
     web_nueva = senales.edad_dias is not None and senales.edad_dias < version.dias_web_nueva
+    heuristicas = set(senales.heuristicas)
+    imita = bool(SENALES_DE_MARCA & heuristicas)
+    disfrazada = bool(TRUCOS_PARA_DISFRAZAR & heuristicas)
 
     activas = {
         "dos_fuentes_confirman": senales.fuentes_con_deteccion >= 2,
@@ -334,6 +356,12 @@ def _pisos(senales: Senales, version: VersionReglas, cobertura_baja: bool) -> di
         "suplantacion_en_web_nueva": suplantacion and web_nueva,
         "credenciales_con_urgencia": senales.credenciales_con_urgencia,
         "suplantacion_con_pedido": senales.suplantacion_con_pedido,
+        "premio_con_pedido": senales.premio_con_pedido,
+        "marca_disfrazada": imita and disfrazada,
+        "imita_una_marca": imita,
+        "truco_para_disfrazar": disfrazada,
+        "senales_de_engano": senales.tipo_entrada in CONTENIDOS
+        and bool(senales.ingenieria_social),
         "formulario_imita_marca": "formulario_imita_marca" in senales.heuristicas,
         # Evidencia contradictoria: ni Seguro ni Peligroso, hasta que algo lo aclare.
         "fuente_no_concluyente": senales.fuentes_en_duda and not senales.fuentes_con_deteccion,

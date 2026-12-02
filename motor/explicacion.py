@@ -72,6 +72,15 @@ MOTIVOS_REGLA = MappingProxyType({
     "{dominio} no es una web de {marca}.",
     "marca_en_recurso": "Usa el nombre de {marca} en {donde}, donde cualquiera puede publicar "
     "con el nombre que quiera.",
+    "marca_disfrazada": "Usa el nombre de {marca} y un truco para esconder la web a la que "
+    "lleva.",
+    "premio_con_pedido": "Te ofrece un premio o dinero fácil y te pide datos o un pago a "
+    "cambio.",
+    "imita_una_marca": "Que la web tenga años o que nadie la haya reportado no la vuelve "
+    "oficial.",
+    "truco_para_disfrazar": "La dirección esconde a qué web lleva de verdad. Las webs serias "
+    "no lo hacen.",
+    "senales_de_engano": "El mensaje usa trucos que se repiten en las estafas.",
     "web_nueva": "La web se creó hace {edad}. Muchas estafas usan webs recién creadas.",
     "fuente_no_concluyente": "Un servicio de seguridad la marca como peligrosa, pero no dice "
     "de qué tipo. No alcanza para confirmarlo.",
@@ -86,6 +95,7 @@ MOTIVOS_REGLA = MappingProxyType({
 # Un motivo que ya cuenta lo mismo que otro lo reemplaza.
 REEMPLAZA = MappingProxyType({
     "fuente_y_suplantacion": frozenset({"una_fuente_confirma"}),
+    "marca_disfrazada": frozenset({"imita_una_marca", "truco_para_disfrazar"}),
     "suplantacion_en_web_nueva": frozenset({"web_nueva"}),
 })
 
@@ -119,6 +129,9 @@ MOTIVOS_SENAL = MappingProxyType({
     "palabras_sospechosas": "La dirección usa palabras como «verifica» o «login», típicas de "
     "las páginas falsas que piden claves.",
     "marca_en_subdominio": "Usa el nombre de {marca}, pero la web que abre es {dominio}.",
+    "homografo_de_marca": "Escribe el nombre de {marca} con letras de otro alfabeto que se "
+    "ven iguales. La web que abre es otra.",
+    "marca_en_usuario": "Pone {marca} antes de una «@», pero la web que abre es {dominio}.",
     "marca_en_dominio": "Pone el nombre de {marca} dentro de {dominio}, que no es su web "
     "oficial.",
     "dominio_parecido": "Su nombre se parece mucho al de {marca}, pero no es su web oficial.",
@@ -165,6 +178,14 @@ DETALLE_SENAL = MappingProxyType({
     "marca_en_subdominio": (
         "Marca delante de otra web",
         "El nombre de una marca puesto delante del nombre real de la web.",
+    ),
+    "homografo_de_marca": (
+        "Letras de otro alfabeto",
+        "El nombre de una marca escrito con letras que se ven iguales, pero son otras.",
+    ),
+    "marca_en_usuario": (
+        "Marca antes de la arroba",
+        "El nombre de una marca antes de una «@». El navegador abre lo que va después.",
     ),
     "marca_en_dominio": (
         "Marca dentro del nombre",

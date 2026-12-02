@@ -71,6 +71,8 @@ class ResultadoTexto:
     telefonos: int
     # Nombra una marca, pide claves o un pago y trae un enlace que no es de esa marca.
     suplantacion_con_pedido: bool = False
+    # Ofrece un premio o dinero fácil y pide claves, datos de tarjeta o un pago.
+    premio_con_pedido: bool = False
 
 
 # --- Normalización ---------------------------------------------------------------
@@ -282,6 +284,9 @@ _URGENCIA = _reglas(
     r"(?:dentro de|en|antes de) (?:las? (?:proximas|siguientes)|los? (?:proximos|siguientes))"
     r" \d",
     r"antes de (?:que pasen )?\d{1,3} (?:horas|hrs|minutos)",
+    # «Antes de las 6 pm», «hasta las 23:59 horas»: un plazo con hora.
+    r"(?:antes de|hasta) las? \d{1,2}(?::\d{2})? ?(?:pm|am|p ?m|a ?m|horas|hrs)(?![^\W_])",
+    r"antes de (?:la )?medianoche",
     r"accion (?:inmediata|requerida)|atencion inmediata",
     r"no lo dejes pasar",
 )
@@ -431,6 +436,10 @@ _PEDIDO_DE_CREDENCIALES = _par(_VERBOS_CREDENCIALES, _NOMBRES_CREDENCIALES, 30)
 _CREDENCIALES = _reglas(
     r"cvv|cvc",
     r"(?:numero|datos|fecha de vencimiento|codigo de seguridad) de (?:tu|su) tarjeta",
+    # «Responda este mensaje con su clave»: el pedido va en la respuesta, sin enlace.
+    r"(?:responde|responda|responder|contesta|conteste|contestar)"
+    r"(?: (?:a )?(?:este|el|al|esta) (?:mensaje|sms|correo|chat))? con (?:tu|su|tus|sus)"
+    r" (?:clave|claves|contrasena|codigo|codigos|token|pin|dni|datos|usuario|cvv)",
 )
 
 _VERBOS_DE_DINERO = (
@@ -687,11 +696,26 @@ def _es_dominio_suelto_valido(encontrado: re.Match) -> bool:
     return not (len(etiquetas) == 1 and tld.lower() in _TLDS_QUE_SON_PALABRAS)
 
 
+# Enlaces «desactivados» para que los filtros no los vean: bcp-seguro[.]com, hxxps://.
+_PUNTO_DESACTIVADO = re.compile(
+    r"(?<=[^\W_])\s?(?:\[\.\]|\(\.\)|\{\.\}|\[(?:dot|punto)\]|\((?:dot|punto)\))\s?(?=[^\W_])",
+    re.IGNORECASE,
+)
+_ESQUEMA_DESACTIVADO = re.compile(r"\bhxxp(s?)(?=\[?:)", re.IGNORECASE)
+
+
+def _rearmar_enlaces(visible: str) -> str:
+    visible = _PUNTO_DESACTIVADO.sub(".", visible)
+    visible = _ESQUEMA_DESACTIVADO.sub(r"http\1", visible)
+    return visible.replace("[:]//", "://")
+
+
 def _enlaces(visible: str, maximo: int) -> tuple[str, ...]:
     enlaces: list[str] = []
     vistos: set[str] = set()
     if maximo <= 0:
         return ()
+    visible = _rearmar_enlaces(visible)
     for encontrado in _ENLACE.finditer(visible):
         if encontrado.group("host") and not _es_dominio_suelto_valido(encontrado):
             continue
@@ -906,6 +930,8 @@ def analizar_texto(texto: str, marcas: Mapping[str, tuple[str, ...]]) -> Resulta
         constancia_de_pago=constancia,
         instrucciones_ocultas=ordenes,
         telefonos=_telefonos(visible),
+        premio_con_pedido="premio" in categorias
+        and bool({"credenciales", "pago"} & set(categorias)),
         # Con marca 60 y un enlace, ese enlace no es de la marca que el mensaje nombra.
         suplantacion_con_pedido=bool(
             marca == PUNTAJE_MARCA

@@ -464,7 +464,8 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
     motivos: list[str] = []
     reglas = propio.reglas if propio else ()
     for regla in (
-        "suplantacion_con_pedido", "credenciales_con_urgencia", "instrucciones_ocultas"
+        "suplantacion_con_pedido", "premio_con_pedido", "credenciales_con_urgencia",
+        "instrucciones_ocultas",
     ):
         if regla in reglas:
             motivos.append(MOTIVOS_REGLA[regla])
@@ -476,6 +477,8 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
     if "suplantacion_con_pedido" in reglas:
         # El motivo de la regla ya dice que pide claves o un pago.
         ya_contadas |= {"credenciales", "pago"}
+    if "premio_con_pedido" in reglas:
+        ya_contadas |= {"premio", "credenciales", "pago"}
     for categoria in contenido.categorias:
         if categoria not in ya_contadas:
             motivos.append(MOTIVO_CATEGORIA[categoria])

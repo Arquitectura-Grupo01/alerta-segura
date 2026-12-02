@@ -548,3 +548,28 @@ def test_el_pedido_de_dinero_dicho_a_una_persona_cuenta_como_pago(texto):
     resultado = analizar_texto(texto, MARCAS)
     assert "pago" in resultado.categorias
     assert resultado.credenciales_con_urgencia
+
+
+
+@pytest.mark.parametrize(("texto", "enlace"), [
+    ("Ingresa aquí: bcp-seguro[.]xyz/acceso", "bcp-seguro.xyz/acceso"),
+    ("Entra a hxxps://bcp-seguro(.)xyz/acceso ya", "https://bcp-seguro.xyz/acceso"),
+    ("Ver bcp-seguro[dot]xyz", "bcp-seguro.xyz"),
+])
+def test_extrae_los_enlaces_desactivados_para_esquivar_filtros(texto, enlace):
+    assert extraer_enlaces(texto) == (enlace,)
+
+
+def test_un_premio_que_pide_la_tarjeta_es_premio_con_pedido():
+    texto = (
+        "Ganaste un bono de S/ 500. Registra tus datos y el número de tu tarjeta aquí "
+        "antes de las 6 pm."
+    )
+    resultado = analizar_texto(texto, MARCAS)
+    assert resultado.premio_con_pedido
+    assert "urgencia" in resultado.categorias
+
+
+def test_responder_con_la_clave_es_un_pedido_de_credenciales():
+    texto = "Responda este mensaje con su clave de 6 dígitos y su DNI."
+    assert "credenciales" in analizar_texto(texto, MARCAS).categorias

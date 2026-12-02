@@ -472,6 +472,7 @@ def _senales(tipo, reglas, revision, valor_marca) -> Senales | None:
         marca=valor_marca,
         credenciales_con_urgencia=reglas.credenciales_con_urgencia,
         suplantacion_con_pedido=reglas.suplantacion_con_pedido,
+        premio_con_pedido=reglas.premio_con_pedido,
         instrucciones_ocultas=ordenes,
     )
 
