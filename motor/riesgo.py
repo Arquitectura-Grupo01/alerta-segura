@@ -4,9 +4,10 @@ Sigue los cuatro pasos de la sección «Motor de riesgo» de `docs/requisitos.md
 `calcular` es una función pura: no lee la hora, la red ni la base, así que con
 las mismas señales y la misma versión de reglas da siempre el mismo resultado.
 
-La versión de reglas vive aquí como constante mientras no exista el modelo
-`VersionReglas` de la tarea 21. Cuando exista, `calcular` recibirá la versión
-activa leída de la base y esta constante será la versión inicial que se carga.
+`calcular` recibe la versión de reglas. Las versiones viven en la base, en el modelo
+`motor.models.VersionReglas`, y se leen con `motor.versiones`. `VERSION_INICIAL` es la
+que carga `manage.py cargar_reglas` y la que vale si la base no tiene ninguna; las
+versiones calibradas nunca se escriben en el código.
 """
 
 import math

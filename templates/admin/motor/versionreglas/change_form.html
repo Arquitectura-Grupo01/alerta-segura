@@ -1,0 +1,33 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+Ficha de una versión de reglas (motor/admin.py): datos de solo lectura y cada valor junto
+al de la versión activa. Una candidata se edita, se simula y se aplica; una aplicada solo
+se simula.
+{% endcomment %}
+
+{% block object-tools-items %}
+{% if puede_cambiar %}<li><a href="{% url 'admin:motor_versionreglas_editar' original.pk %}">Editar</a></li>{% endif %}
+{% if puede_simular %}<li><a href="{% url 'admin:motor_versionreglas_simular' original.pk %}">Simular</a></li>{% endif %}
+{% if puede_cambiar %}<li><a href="{% url 'admin:motor_versionreglas_aplicar' original.pk %}">Aplicar</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}
+
+{% block after_field_sets %}
+{% if danada %}<p class="errornote">Los valores guardados de esta versión no son válidos. El motor no la usa.</p>{% endif %}
+{% if comparacion %}
+<div class="bloque">
+  <h2>Valores</h2>
+  <p class="bloque-nota">Cada valor junto al de la versión activa. Las señales de cada tipo de entrada y el plazo de los análisis externos se copian de la versión base.</p>
+  <table>
+    <thead><tr><th scope="col">Parámetro</th><th scope="col" class="numero">Esta versión</th><th scope="col" class="numero">Activa</th><th scope="col">Cambia</th></tr></thead>
+    {% for grupo in comparacion %}
+    <tbody>
+      <tr><th scope="rowgroup" colspan="4">{{ grupo.titulo }}</th></tr>
+      {% for fila in grupo.filas %}<tr><td>{{ fila.etiqueta }}</td><td class="numero">{{ fila.valor }}</td><td class="numero">{{ fila.activo }}</td><td>{% if fila.cambia %}Sí{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

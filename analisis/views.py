@@ -26,6 +26,7 @@ from motor.explicacion import (
 )
 from motor.modalidades import MODALIDADES
 from motor.riesgo import Nivel, calcular
+from motor.versiones import version
 
 ESPERA_SI_OCUPADO_SEGUNDOS = 10
 # Los valores de `curacion.models.ReporteDesacuerdo.Tipo`. Esta app no importa de curacion.
@@ -62,7 +63,7 @@ def resultado(request, publico):
     """Muestra un análisis guardado. Quien no tiene su identificador no puede verlo."""
     analisis = get_object_or_404(Analisis, publico=publico)
     # Con las mismas señales y la misma versión de reglas, el motor da el mismo veredicto.
-    veredicto = calcular(senales_de(analisis))
+    veredicto = calcular(senales_de(analisis), version(analisis.version_reglas))
     recorrido = Recorrido(analisis.redirecciones, analisis.dominio_origen)
     explicacion = explicar(
         veredicto,

@@ -4,6 +4,7 @@ from django.utils.html import format_html
 
 from analisis.orquestador import estados_de
 
+from . import simulacion
 from .models import Analisis
 
 CAMPOS = (
@@ -75,3 +76,8 @@ def _acceso_analisis(request):
 
 
 admin.site.agregar_acceso(_acceso_analisis, orden=30)
+# La simulación de una versión de reglas lee los análisis guardados (tarea 46).
+admin.site.agregar_vista(
+    "motor/versionreglas/<int:pk>/simular/", simulacion.simular_view,
+    "motor_versionreglas_simular",
+)

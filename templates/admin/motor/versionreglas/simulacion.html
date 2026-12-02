@@ -1,0 +1,59 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+Simulación de una versión de reglas (analisis/simulacion.py). Recalcula los análisis
+guardados con la versión activa y con esta, y no escribe nada.
+{% endcomment %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">Inicio</a>
+&rsaquo; <a href="{% url 'admin:motor_versionreglas_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; <a href="{% url 'admin:motor_versionreglas_change' fila.pk %}">{{ fila }}</a>
+&rsaquo; Simular
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="panel">
+{% if danada %}
+<p class="errornote">Los valores guardados de esta versión no son válidos. No se puede simular.</p>
+{% else %}
+<p class="bloque-nota">Se recalculan los últimos {{ maximo }} análisis de enlaces con sus señales guardadas, con la versión activa ({{ activa.numero }}) y con la versión {{ fila.numero }}. No se guarda nada.</p>
+
+<dl class="cifras">
+  <div class="cifra"><dt>Análisis recalculados</dt><dd>{{ resultado.total }}{% if resultado.omitidos %}<span class="cifra-nota">{{ resultado.omitidos }} con señales que no se pudieron leer</span>{% endif %}</dd></div>
+  <div class="cifra"><dt>Cambiarían de nivel</dt><dd>{{ resultado.cambian }}</dd></div>
+  <div class="cifra"><dt>Subirían</dt><dd>{{ resultado.suben }}<span class="cifra-nota">a un nivel de más riesgo</span></dd></div>
+  <div class="cifra"><dt>Bajarían</dt><dd>{{ resultado.bajan }}<span class="cifra-nota">a un nivel de menos riesgo</span></dd></div>
+</dl>
+
+<div class="bloques">
+  <section class="bloque" aria-labelledby="t-niveles">
+    <h2 id="t-niveles">Análisis por nivel</h2>
+    <table>
+      <thead><tr><th scope="col">Nivel</th><th scope="col" class="numero">Versión {{ activa.numero }}</th><th scope="col" class="numero">Versión {{ fila.numero }}</th></tr></thead>
+      <tbody>
+      {% for fila_nivel in niveles %}<tr><td>{% include "admin/curacion/nivel.html" with nivel=fila_nivel.nivel %}</td><td class="numero">{{ fila_nivel.antes }}</td><td class="numero">{{ fila_nivel.despues }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="bloque" aria-labelledby="t-cambios">
+    <h2 id="t-cambios">Cambios de nivel</h2>
+    {% if cambios %}
+    <table>
+      <thead><tr><th scope="col">Con la versión {{ activa.numero }}</th><th scope="col">Con la versión {{ fila.numero }}</th><th scope="col">Dirección</th><th scope="col" class="numero">Análisis</th></tr></thead>
+      <tbody>
+      {% for cambio in cambios %}<tr><td>{% include "admin/curacion/nivel.html" with nivel=cambio.de %}</td><td>{% include "admin/curacion/nivel.html" with nivel=cambio.a %}</td><td>{% if cambio.sube %}Sube{% else %}Baja{% endif %}</td><td class="numero">{{ cambio.cantidad }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="vacio">Ningún análisis cambiaría de nivel.</p>{% endif %}
+  </section>
+</div>
+
+{% if not fila.aplicada %}<p class="submit-row"><a class="panel-boton" href="{% url 'admin:motor_versionreglas_aplicar' fila.pk %}">Aplicar la versión {{ fila.numero }}</a> <a class="panel-boton panel-boton-secundario" href="{% url 'admin:motor_versionreglas_change' fila.pk %}">Volver</a></p>{% endif %}
+{% endif %}
+</div>
+{% endblock %}
