@@ -254,6 +254,13 @@ summary:focus-visible {
 
 .panel-boton-secundario:hover { background: var(--superficie-alta); }
 
+/* El color de los enlaces del admin pesa más que una sola clase. */
+a.panel-boton:link,
+a.panel-boton:visited { color: var(--noche); }
+
+a.panel-boton-secundario:link,
+a.panel-boton-secundario:visited { color: var(--texto); }
+
 .panel-errores {
   margin: 0 0 16px;
   color: var(--error-texto);

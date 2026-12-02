@@ -354,7 +354,8 @@ def test_el_inicio_muestra_todo_al_administrador(administrador):
     vistos = titulos(administrador.get(reverse("admin:index")))
     assert vistos == [
         "Panel de estadísticas", "Cola de curación", "Análisis", "Invalidar resultados",
-        "Catálogo de marcas", "Reputación propia", "Auditoría", "Cuentas internas",
+        "Catálogo de marcas", "Reglas del motor", "Reputación propia", "Auditoría",
+        "Cuentas internas",
     ]
 
 

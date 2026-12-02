@@ -1,4 +1,4 @@
-"""Versiones de reglas guardadas en la base (tarea 21).
+"""Versiones de reglas guardadas en la base (tareas 21 y 46).
 
 `motor.riesgo.calcular` sigue siendo una función pura que recibe la versión. Este módulo
 la busca: `version_activa()` para un análisis nuevo y `version(numero)` para volver a
@@ -8,21 +8,29 @@ vale `riesgo.VERSION_INICIAL`, que se carga en la base con `manage.py cargar_reg
 La versión activa se guarda en la memoria del proceso por `SEGUNDOS_EN_MEMORIA`, para no
 leer la base en cada análisis. Otro proceso ve una versión recién aplicada a lo sumo
 ese tiempo después.
+
+Calibrar (tarea 46): un administrador crea una candidata, la simula sobre los últimos
+análisis y la aplica con su código TOTP. Cada paso queda en la auditoría.
 """
 
 import logging
 import threading
 import time
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, fields, replace
 from types import MappingProxyType
 
 from django.core.exceptions import ValidationError
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.auditoria import registrar_evento
 from core.models import TipoEvento
+from core.roles import es_administrador
 from motor import riesgo
-from motor.models import VersionReglas
+from motor.models import VersionAplicada, VersionReglas
 
 logger = logging.getLogger(__name__)
 
@@ -67,15 +75,20 @@ def version_activa() -> riesgo.VersionReglas:
     if guardada is not None and ahora - guardada[0] < SEGUNDOS_EN_MEMORIA:
         return guardada[1]
     try:
-        fila = VersionReglas.objects.filter(activa=True).first()
+        reglas = leer_activa()
     except DatabaseError:
         # Sin guardarla: apenas la base responda, vale la versión que tenga activa.
         logger.warning("No se pudo leer la versión de reglas activa. Se usa la inicial.")
         return riesgo.VERSION_INICIAL
-    reglas = riesgo.VERSION_INICIAL if fila is None else _cargar(fila)
     with _cerrojo:
         _activa = (ahora, reglas)
     return reglas
+
+
+def leer_activa() -> riesgo.VersionReglas:
+    """La versión activa según la base en este momento, sin pasar por la memoria."""
+    fila = VersionReglas.objects.filter(activa=True).first()
+    return riesgo.VERSION_INICIAL if fila is None else _cargar(fila)
 
 
 def version(numero: str) -> riesgo.VersionReglas:
@@ -291,3 +304,187 @@ def cargar_inicial() -> tuple[VersionReglas, bool]:
         )
     olvidar()
     return fila, True
+
+
+# --- Tarea 46: versiones candidatas, simulación y aplicación ------------------------
+
+# La simulación recalcula a lo sumo estos análisis, los más recientes.
+MAXIMO_SIMULACION = 200
+CAMPOS_DE_SENALES = frozenset(campo.name for campo in fields(riesgo.Senales))
+
+
+def crear_candidata(
+    *, usuario, reglas: riesgo.VersionReglas, motivo: str
+) -> VersionReglas:
+    """Guarda una versión candidata con estos valores. No cambia nada hasta aplicarla.
+
+    El número lo asigna la base: el siguiente al mayor conocido. La versión inicial se
+    carga antes si la base no tiene ninguna activa, para que quede en el historial.
+    """
+    motivo = _exigir(usuario, motivo)
+    cargar_inicial()
+    try:
+        with transaction.atomic():
+            fila = VersionReglas(
+                **a_campos(replace(reglas, numero=_siguiente_numero())),
+                autor=usuario, motivo=motivo,
+            )
+            a_reglas(fila)
+            fila.save()
+            _auditar(usuario, fila, motivo, "creacion")
+    except IntegrityError:
+        raise ValidationError(
+            "Otra cuenta creó una versión al mismo tiempo. Intenta de nuevo."
+        ) from None
+    return fila
+
+
+def editar_candidata(
+    *, version_id: int, usuario, reglas: riesgo.VersionReglas, motivo: str
+) -> VersionReglas:
+    """Cambia los valores de una candidata. Una versión aplicada no se edita: se crea otra."""
+    motivo = _exigir(usuario, motivo)
+    with transaction.atomic():
+        fila = VersionReglas.objects.select_for_update().get(pk=version_id)
+        if fila.aplicada:
+            raise VersionAplicada("Esta versión ya se aplicó. Crea otra con los cambios.")
+        for campo, valor in a_campos(replace(reglas, numero=fila.numero)).items():
+            setattr(fila, campo, valor)
+        fila.motivo = motivo
+        a_reglas(fila)
+        fila.save()
+        _auditar(usuario, fila, motivo, "edicion")
+    return fila
+
+
+def aplicar(*, version_id: int, usuario, codigo: str, motivo: str) -> VersionReglas:
+    """Deja activa una candidata y apaga la anterior. Pide otra vez el código TOTP.
+
+    Desde ese momento los análisis nuevos usan esta versión. La caché anterior deja de
+    usarse sola, porque la clave de cada resultado incluye el número de versión.
+    """
+    if transaction.get_connection().in_atomic_block:
+        # El intento fallido del código debe quedar guardado aunque lo demás se deshaga.
+        raise RuntimeError("Aplicar una versión de reglas corre fuera de otra transacción.")
+    motivo = _exigir(usuario, motivo)
+    if not isinstance(codigo, str) or not (
+        len(codigo) == 6 and codigo.isascii() and codigo.isdigit()
+    ):
+        raise ValidationError("Escribe los 6 dígitos del autenticador.")
+    # Antes de gastar el código: la versión existe, no se aplicó y es válida.
+    fila = VersionReglas.objects.get(pk=version_id)
+    if fila.aplicada:
+        raise VersionAplicada("Esta versión ya se aplicó.")
+    a_reglas(fila)
+
+    with transaction.atomic():
+        dispositivo = (
+            TOTPDevice.objects.select_for_update().filter(user=usuario, confirmed=True).first()
+        )
+        if dispositivo is None:
+            raise PermissionError("Tu cuenta no tiene un autenticador confirmado.")
+        valido = dispositivo.verify_token(codigo)
+    if not valido:
+        raise ValidationError("El código es inválido o ya se usó.")
+
+    with transaction.atomic():
+        fila = VersionReglas.objects.select_for_update().get(pk=version_id)
+        if fila.aplicada:
+            raise VersionAplicada("Esta versión ya se aplicó.")
+        anterior = VersionReglas.objects.select_for_update().filter(activa=True).first()
+        if anterior is not None:
+            VersionReglas.objects.filter(pk=anterior.pk).update(activa=False)
+        fila.activa = True
+        fila.aplicada_en = timezone.now()
+        fila.save()
+        _auditar(usuario, fila, motivo, "aplicacion",
+                 anterior=anterior.numero if anterior is not None else None)
+        transaction.on_commit(olvidar)
+    return fila
+
+
+@dataclass(frozen=True)
+class Simulacion:
+    """Cuántos análisis cambiarían de nivel con una versión candidata."""
+
+    # Análisis recalculados.
+    total: int
+    suben: int
+    bajan: int
+    # Análisis cuyas señales guardadas ya no se pueden leer, por ejemplo de un formato viejo.
+    omitidos: int
+    # Cantidad por nivel, de Seguro a Peligro alto, con la versión activa y con la candidata.
+    antes: tuple[int, ...]
+    despues: tuple[int, ...]
+    # (nivel con la activa, nivel con la candidata, cantidad), solo los que cambian.
+    cambios: tuple[tuple[riesgo.Nivel, riesgo.Nivel, int], ...]
+
+    @property
+    def cambian(self) -> int:
+        return self.suben + self.bajan
+
+
+def simular(
+    candidata: riesgo.VersionReglas,
+    activa: riesgo.VersionReglas,
+    senales_guardadas: Iterable[Mapping],
+) -> Simulacion:
+    """Recalcula cada análisis con las dos versiones y compara el nivel.
+
+    Es pura como `calcular`: recibe las señales ya leídas y no escribe nada.
+    """
+    antes = Counter()
+    despues = Counter()
+    cambios = Counter()
+    omitidos = 0
+    for guardadas in senales_guardadas:
+        try:
+            senales = senales_desde(guardadas)
+            nivel_antes = riesgo.calcular(senales, activa).nivel
+            nivel_despues = riesgo.calcular(senales, candidata).nivel
+        except (TypeError, ValueError, KeyError, AttributeError):
+            omitidos += 1
+            continue
+        antes[nivel_antes] += 1
+        despues[nivel_despues] += 1
+        if nivel_antes != nivel_despues:
+            cambios[(nivel_antes, nivel_despues)] += 1
+    return Simulacion(
+        total=sum(antes.values()),
+        suben=sum(cantidad for (de, a), cantidad in cambios.items() if a > de),
+        bajan=sum(cantidad for (de, a), cantidad in cambios.items() if a < de),
+        omitidos=omitidos,
+        antes=tuple(antes[nivel] for nivel in NIVELES),
+        despues=tuple(despues[nivel] for nivel in NIVELES),
+        cambios=tuple((de, a, cambios[(de, a)]) for de, a in sorted(cambios)),
+    )
+
+
+def senales_desde(guardadas: Mapping) -> riesgo.Senales:
+    """Las señales de un análisis guardado. Ignora campos que ya no existen."""
+    datos = {clave: valor for clave, valor in guardadas.items() if clave in CAMPOS_DE_SENALES}
+    datos["heuristicas"] = tuple(datos.get("heuristicas") or ())
+    return riesgo.Senales(**datos)
+
+
+def _siguiente_numero() -> str:
+    numeros = [
+        int(numero) for numero in VersionReglas.objects.values_list("numero", flat=True)
+        if numero.isdigit()
+    ]
+    return str(max([int(riesgo.VERSION_INICIAL.numero), *numeros]) + 1)
+
+
+def _exigir(usuario, motivo: str) -> str:
+    if not es_administrador(usuario):
+        raise PermissionError("Solo un administrador cambia las reglas.")
+    if not isinstance(motivo, str) or not motivo.strip():
+        raise ValidationError("Escribe el motivo del cambio.")
+    return motivo.strip()
+
+
+def _auditar(usuario, fila: VersionReglas, motivo: str, accion: str, **detalle) -> None:
+    registrar_evento(
+        TipoEvento.CAMBIO_REGLAS, usuario=usuario, objeto=f"motor.VersionReglas:{fila.pk}",
+        motivo=motivo, detalle={"accion": accion, "numero": fila.numero, **detalle},
+    )

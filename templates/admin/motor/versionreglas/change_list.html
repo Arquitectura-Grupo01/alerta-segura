@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+{% comment %}Versiones de reglas (motor/admin.py). Una versión nueva parte de la activa.{% endcomment %}
+{% block object-tools-items %}
+{% if perms.motor.add_versionreglas %}<li><a href="{% url 'admin:motor_versionreglas_nueva' %}" class="addlink">Nueva versión candidata</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}
