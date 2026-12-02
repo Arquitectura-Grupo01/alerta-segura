@@ -241,7 +241,9 @@ def test_los_reportes_y_los_pedidos_llegan_al_panel(analista):
     assert reverse("admin:curacion_caso", args=["tienda.example"]) in html
     # Lo que escribe un ciudadano se muestra escapado.
     assert "Es mi tienda &lt;b&gt;real&lt;/b&gt;" in html
-    assert respuesta.context["pendientes"] == {"reportes": 2, "pedidos": 1, "casos": 2}
+    assert respuesta.context["pendientes"] == {
+        "reportes": 2, "pedidos": 1, "casos": 2, "campanas_activas": 0,
+    }
 
 
 def test_la_seguridad_solo_la_ve_un_administrador(analista, administrador):
@@ -353,8 +355,9 @@ def test_el_inicio_muestra_los_accesos_del_analista(analista):
 def test_el_inicio_muestra_todo_al_administrador(administrador):
     vistos = titulos(administrador.get(reverse("admin:index")))
     assert vistos == [
-        "Panel de estadísticas", "Cola de curación", "Análisis", "Invalidar resultados",
-        "Catálogo de marcas", "Reputación propia", "Auditoría", "Cuentas internas",
+        "Panel de estadísticas", "Cola de curación", "Análisis", "Campañas", "Invalidar resultados",
+        "Catálogo de marcas", "Reglas del motor", "Reputación propia", "Auditoría",
+        "Cuentas internas",
     ]
 
 
@@ -398,3 +401,11 @@ def test_sin_filtros_el_formulario_muestra_los_ultimos_30_dias(analista):
     html = panel(analista).content.decode()
     assert f'value="{filtros.desde:%Y-%m-%d}"' in html
     assert f'value="{filtros.hasta:%Y-%m-%d}"' in html
+
+
+@pytest.mark.django_db
+def test_las_capturas_sin_web_no_entran_al_ranking_de_webs():
+    analisis("", Nivel.PELIGROSO, tipo_entrada=Analisis.Tipo.CAPTURA)
+    analisis("falsa.example", Nivel.PELIGROSO)
+    filas = estadisticas.top_dominios(Analisis.objects.all(), Nivel.PELIGROSO)
+    assert [fila["dominio"] for fila in filas] == ["falsa.example"]

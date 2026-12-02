@@ -22,12 +22,9 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-# Dependencias del sistema para el OCR de capturas (Tesseract) y la lectura de
-# códigos QR (zbar). Descomentar al implementarlas:
-# cada paquete instalado es superficie que Trivy va a escanear.
-# RUN apt-get update \
-#  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-spa libzbar0 \
-#  && rm -rf /var/lib/apt/lists/*
+# Capturas y QR no necesitan paquetes del sistema: el texto lo lee el modelo local, que
+# corre aparte (docker-compose, perfil "modelo"), y los QR los lee zxing-cpp, que viene
+# como wheel de pip con todo adentro. Tesseract y zbar quedaron descartados (tarea 42).
 
 # Usuario sin privilegios: si alguien explota la app, no es root en el contenedor.
 RUN groupadd --system --gid 10001 app \

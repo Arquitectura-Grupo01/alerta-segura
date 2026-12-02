@@ -7,7 +7,8 @@ services:
     # inicializa el volumen.
     environment:
       POSTGRES_PASSWORD: postgres
-    ports: ["5432:5432"]
+    # Solo en esta máquina: nada de la base queda abierto a la red.
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/init_postgres.sql:/docker-entrypoint-initdb.d/init_postgres.sql:ro
@@ -20,7 +21,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
 
   web:
     build: .
@@ -30,11 +31,41 @@ services:
       DATABASE_URL: postgres://alerta:alerta@db:5432/alerta
       REDIS_URL: redis://redis:6379/0
       REDIS_CACHE_URL: redis://redis:6379/1
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes: [".:/app"]
+    # La red "modelo" es interna: solo web llega al modelo local y el modelo no sale a
+    # internet. Para usarlo, ALERTA_MODELO_URL=http://modelo:11434 en .env.
+    networks: [default, modelo]
     depends_on:
       db: {condition: service_healthy}
       redis: {condition: service_started}
+
+  # Modelo de lenguaje local que lee las capturas (tarea 51). Opcional y con GPU NVIDIA:
+  #   docker compose --profile descarga run --rm descarga-modelo   (una vez, con internet)
+  #   docker compose --profile modelo up -d modelo
+  # Sin GPU o en Windows sin Docker, instala Ollama directamente (ver README).
+  modelo:
+    image: ollama/ollama:0.40.19
+    profiles: ["modelo"]
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes: [ollama:/root/.ollama]
+    networks: [modelo]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Descarga el modelo al volumen compartido. Es el único que tiene salida a internet.
+  descarga-modelo:
+    image: ollama/ollama:0.40.19
+    profiles: ["descarga"]
+    entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 5 && ollama pull ${ALERTA_MODELO_NOMBRE:-qwen3-vl:4b-instruct}"]
+    volumes: [ollama:/root/.ollama]
 
   worker:
     build: .
@@ -47,5 +78,10 @@ services:
     volumes: [".:/app"]
     depends_on: [db, redis]
 
+networks:
+  modelo:
+    internal: true
+
 volumes:
   pgdata:
+  ollama:

@@ -8,6 +8,7 @@ dominio falso registrado como oficial apagaría la alerta para esa marca.
 """
 from django.contrib import admin, messages
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
@@ -95,6 +96,8 @@ class MarcaAdmin(SoloLectura):
         ]
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
+        if not str(object_id).isdigit():
+            raise Http404
         historial = HistorialMarca.objects.filter(marca_id=object_id).select_related("usuario")
         contexto = {
             **(extra_context or {}),
@@ -168,6 +171,8 @@ class DominioOficialAdmin(SoloLectura):
         ]
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
+        if not str(object_id).isdigit():
+            raise Http404
         contexto = {
             **(extra_context or {}),
             "historial": HistorialDominio.objects.filter(

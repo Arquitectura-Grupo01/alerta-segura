@@ -23,9 +23,9 @@ def motor(monkeypatch):
     llamadas = []
     original = orquestador._calcular
 
-    def contar(enlace):
+    def contar(enlace, *resto):
         llamadas.append(enlace.url)
-        return original(enlace)
+        return original(enlace, *resto)
 
     monkeypatch.setattr(orquestador, "_calcular", contar)
     return llamadas

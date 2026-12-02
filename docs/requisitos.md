@@ -17,15 +17,15 @@ La plataforma orienta antes de actuar. No recupera dinero, no investiga y no ree
 | Ciudadano | Envía contenido, ve el resultado, abre el detalle técnico, sigue la guía si ya interactuó y reporta desacuerdo | Ninguna. Sin registro, sin login y sin datos personales |
 | Analista | Cura reportes, gestiona campañas, invalida resultados y ve estadísticas | Usuario, contraseña y TOTP |
 | Administrador | Lo mismo que el analista, más catálogo de marcas, reglas y pesos, cuentas internas y auditoría | Usuario, contraseña y TOTP |
-| Fuentes externas y modelo de lenguaje opcional | Responden consultas del sistema y nunca inician una interacción | Claves de API por ambiente y token para el modelo |
+| Fuentes externas y servidor de inferencia | Responden consultas del backend y nunca inician una interacción. El navegador nunca habla con ellos | Claves de API por ambiente y token para el proxy del modelo |
 
 ## Alcance por fase
 
 | Fase | Qué entra |
 |---|---|
 | v1 | Análisis de enlaces con fuentes externas, edad del dominio y similitud con el catálogo de marcas; motor de riesgo y de explicación; caché de resultados; detalle técnico; guía para quien ya interactuó; reporte de desacuerdo; consola interna con MFA y roles; curación; invalidación; auditoría |
-| v2 | Capturas de pantalla (OCR) y códigos QR sobre el mismo flujo |
-| v3 | Texto del mensaje con reglas propias, agrupación en campañas y reglas versionadas con simulación. El modelo de lenguaje es opcional y queda desactivado |
+| v2 | Capturas de pantalla, leídas por un modelo multimodal autoalojado, y códigos QR, leídos por un decodificador, sobre el mismo flujo |
+| v3 | Texto del mensaje con reglas propias, agrupación en campañas y reglas versionadas con simulación. El texto funciona completo sin el modelo |
 | Al final | Registro estadístico anonimizado y panel de estadísticas, con el modelo de datos diseñado para ellos desde v1. Consulta de números telefónicos, sin decidir |
 
 Fuera del alcance:
@@ -35,7 +35,7 @@ Fuera del alcance:
 - Leer conversaciones o integrarse de forma automática con WhatsApp, Facebook o la banca. La persona decide qué envía.
 - Antivirus propio, sandbox o análisis de ejecutables.
 - Entrenar un modelo de IA desde cero. No hay dataset propio.
-- Un servidor propio para el modelo de lenguaje en el MVP.
+- APIs comerciales de IA o servicios que cobran por token. El modelo corre en un servidor de inferencia del equipo.
 - Apps nativas de iOS o Android. La web responsiva cubre el MVP.
 - Vender o licenciar datos.
 - Integración con Truecaller, que no tiene API pública.
@@ -273,7 +273,7 @@ Así se procesa una consulta:
 
 1. La persona envía el contenido sin registrarse.
 2. La capa de entrada valida formato, tamaño, tipo real del archivo y rate limit.
-3. Se extrae el texto o la URL de la imagen o del QR, y la URL se normaliza. La imagen se borra.
+3. Un QR se decodifica con una biblioteca especializada. Una captura va, reducida y sin metadatos, al servidor de inferencia, que devuelve su texto y sus indicadores. Las URL se extraen con reglas propias y se normalizan. La imagen nunca se guarda.
 4. Si la URL tiene un resultado vigente en la caché, se devuelve.
 5. Corren los analizadores del tipo de entrada y se consultan las fuentes externas en paralelo, con timeout por fuente.
 6. El motor calcula el puntaje, la cobertura y los pisos.
@@ -288,4 +288,4 @@ Así se procesa una consulta:
 | Dev | Render y Neon | `config.settings.prod` | Smoke test y DAST antes de producción |
 | Prod | Render y Neon | `config.settings.prod` | Servicio para los ciudadanos, con despliegue automático si Dev pasa |
 
-El plan gratuito condiciona el diseño. Render no tiene background workers, así que Celery corre en modo eager. No hay Redis en Render, así que la caché usa una tabla de PostgreSQL. Hay 512 MB de RAM sin GPU, suficiente para Tesseract pero no para un modelo de lenguaje. La instancia se suspende tras 15 minutos sin tráfico y tarda cerca de un minuto en despertar. Tampoco hay consola en el servidor, así que la primera cuenta interna se crea desde local contra Neon.
+El plan gratuito condiciona el diseño. Render no tiene background workers, así que Celery corre en modo eager. No hay Redis en Render, así que la caché usa una tabla de PostgreSQL. Hay 512 MB de RAM sin GPU, que no alcanzan para un modelo de lenguaje: el modelo corre en un servidor de inferencia aparte (`infra/inferencia/`), Ollama autoalojado detrás de un proxy que solo acepta `POST /api/chat` con token. En desarrollo corre en la misma máquina. La instancia se suspende tras 15 minutos sin tráfico y tarda cerca de un minuto en despertar. Tampoco hay consola en el servidor, así que la primera cuenta interna se crea desde local contra Neon.

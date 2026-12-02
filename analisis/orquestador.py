@@ -18,6 +18,7 @@ from django.utils import timezone
 from analisis.destino import seguir_enlace
 from analisis.edad import edad_en_dias, es_web_propia
 from analisis.heuristicas import HEURISTICAS, detectar_senales, marca_imitada
+from analisis.huella import patron_de_ruta
 from analisis.models import Analisis
 from analisis.normalizacion import EnlaceNormalizado, URLInvalida, normalizar
 from catalogo.models import DominioOficial
@@ -39,14 +40,15 @@ from motor import modalidades, reputacion
 from motor.cache import descartar_resultado, guardar_resultado
 from motor.explicacion import Recorrido, explicar
 from motor.riesgo import (
-    VERSION_INICIAL,
     Nivel,
     Senales,
     Veredicto,
+    VersionReglas,
     calcular,
     horas_de_vigencia,
     puntaje_marca,
 )
+from motor.versiones import version, version_activa
 
 # Análisis a la vez en un proceso. Cada uno abre conexiones y lee páginas de hasta 2 MB,
 # y Render da 512 MB.
@@ -62,26 +64,34 @@ class Ocupado(Exception):
     """Hay demasiados análisis a la vez en este proceso."""
 
 
-def analizar_enlace(enlace: EnlaceNormalizado) -> Analisis:
+def analizar_enlace(enlace: EnlaceNormalizado, departamento: str = "") -> Analisis:
     """Devuelve el análisis guardado de un enlace, de la caché o recién calculado."""
-    version = VERSION_INICIAL.numero
-    datos = leer_resultado(enlace.url, version)
+    # La clave incluye la versión: al aplicar otra, los resultados anteriores no se usan.
+    reglas = version_activa()
+    datos = leer_resultado(enlace.url, reglas.numero)
     if datos is not None:
         try:
-            return _registrar(enlace, datos, _veredicto(datos), desde_cache=True)
+            if datos["version"] != reglas.numero:
+                raise ValueError("La entrada de la caché es de otra versión de reglas")
+            return _registrar(
+                enlace, datos, _veredicto(datos), desde_cache=True, reglas=reglas,
+                departamento=departamento,
+            )
         except (ValueError, TypeError, KeyError):
             # Entrada dañada: se descarta y se calcula de nuevo.
-            descartar_resultado(enlace.url, version)
+            descartar_resultado(enlace.url, reglas.numero)
 
     if not _turnos.acquire(timeout=ESPERA_DE_TURNO_SEGUNDOS):
         raise Ocupado
     try:
-        veredicto, datos = _calcular(enlace)
+        veredicto, datos = _calcular(enlace, reglas)
     finally:
         _turnos.release()
     sin_cupo = any(_estado_visible(fuente) == "sin_cupo" for fuente in datos["fuentes"])
     guardar_resultado(enlace.url, veredicto, datos, incompleto=sin_cupo)
-    return _registrar(enlace, datos, veredicto, desde_cache=False)
+    return _registrar(
+        enlace, datos, veredicto, desde_cache=False, reglas=reglas, departamento=departamento
+    )
 
 
 def senales_de(analisis: Analisis) -> Senales:
@@ -89,7 +99,7 @@ def senales_de(analisis: Analisis) -> Senales:
     return _senales(analisis.senales)
 
 
-def _calcular(enlace: EnlaceNormalizado) -> tuple[Veredicto, dict]:
+def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredicto, dict]:
     destino = seguir_enlace(enlace.url_con_parametros)
     final = _enlace_final(destino.url)
     marcas = _dominios_oficiales()
@@ -116,7 +126,7 @@ def _calcular(enlace: EnlaceNormalizado) -> tuple[Veredicto, dict]:
         # Sin fecha en el registro público, como en los .pe, vale la que dan las fuentes.
         edad = edad_informada(respuestas)
     # Un análisis externo sin hallazgos vale más tiempo en una web antigua.
-    respuestas = aplicar_vigencia(respuestas, timedelta(hours=horas_de_vigencia(edad)))
+    respuestas = aplicar_vigencia(respuestas, timedelta(hours=horas_de_vigencia(edad, reglas)))
     resumen = resumir(respuestas)
     fuentes = [
         {
@@ -144,7 +154,7 @@ def _calcular(enlace: EnlaceNormalizado) -> tuple[Veredicto, dict]:
             (enlace.url, final.url if final else ""), dominio
         ),
     )
-    veredicto = calcular(senales)
+    veredicto = calcular(senales, reglas)
     reputacion.registrar(
         (final or enlace).url, dominio, heuristicas, senales.marca, edad_registro
     )
@@ -225,7 +235,9 @@ def _veredicto(datos: dict) -> Veredicto:
     Con las mismas señales y la misma versión el motor da el mismo resultado. Si no
     coincide, la entrada está dañada.
     """
-    veredicto = calcular(_senales(datos["senales"]))
+    veredicto = calcular(_senales(datos["senales"]), version(datos["version"]))
+    if veredicto.version != datos["version"]:
+        raise ValueError("La versión de reglas de la entrada no existe")
     if (int(veredicto.nivel), veredicto.puntaje) != (datos["nivel"], datos["puntaje"]):
         raise ValueError("La entrada de la caché no coincide con sus señales")
     datetime.fromisoformat(datos["fecha"])
@@ -234,7 +246,12 @@ def _veredicto(datos: dict) -> Veredicto:
 
 
 def _registrar(
-    enlace: EnlaceNormalizado, datos: dict, veredicto: Veredicto, desde_cache: bool
+    enlace: EnlaceNormalizado,
+    datos: dict,
+    veredicto: Veredicto,
+    desde_cache: bool,
+    reglas: VersionReglas,
+    departamento: str = "",
 ) -> Analisis:
     return Analisis.objects.create(
         fecha_analisis=datetime.fromisoformat(datos["fecha"]),
@@ -249,15 +266,16 @@ def _registrar(
         cobertura=veredicto.cobertura,
         version_reglas=veredicto.version,
         senales=datos["senales"],
-        pesos={
-            categoria: VERSION_INICIAL.pesos[categoria] for categoria in veredicto.valores
-        },
+        pesos={categoria: reglas.pesos[categoria] for categoria in veredicto.valores},
         reglas=list(veredicto.reglas),
         fuentes=datos["fuentes"],
         # Las entradas de la caché anteriores a estos campos no los traen.
         marca_suplantada=datos.get("marca_suplantada", ""),
         modalidad=datos.get("modalidad", ""),
         desde_cache=desde_cache,
+        departamento=departamento,
+        # El modelo lo borra por debajo de Peligroso. Sirve para agrupar campañas.
+        patron_ruta=patron_de_ruta(enlace.ruta),
     )
 
 

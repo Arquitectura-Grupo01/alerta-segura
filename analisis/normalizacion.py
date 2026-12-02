@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from core.net import ESQUEMAS_PERMITIDOS, PUERTOS_PERMITIDOS
 
 LARGO_MAXIMO = 2048
+LARGO_MAXIMO_DOMINIO = 253
 
 PUERTO_POR_DEFECTO = {"http": 80, "https": 443}
 
@@ -96,6 +97,10 @@ def normalizar(enlace: str) -> EnlaceNormalizado:
 
         # hostname ya descarta el usuario y la contraseña, igual que el navegador.
         host = partes.hostname.encode("idna").decode("ascii").lower()
+        # Un nombre de más de 253 caracteres no existe en el DNS (RFC 1035) y no cabe en
+        # `Analisis.dominio`: no es una web que se pueda abrir.
+        if len(host.rstrip(".")) > LARGO_MAXIMO_DOMINIO:
+            raise URLInvalida("El nombre de la web es demasiado largo.")
         host_url = f"[{host}]" if ":" in host else host
 
         puerto = partes.port

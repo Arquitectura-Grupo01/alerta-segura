@@ -23,7 +23,7 @@ from inteligencia.fuentes import estado_operativo
 from motor.modalidades import MODALIDADES
 from motor.riesgo import Nivel
 
-from .models import ReporteDesacuerdo, SolicitudRevision
+from .models import Campana, ReporteDesacuerdo, SolicitudRevision
 
 LIMA = ZoneInfo("America/Lima")
 DIAS_POR_DEFECTO = 30
@@ -148,8 +148,9 @@ def por_dia(consulta, filtros: Filtros) -> list[dict]:
 def top_dominios(consulta, nivel_minimo: int | None = None) -> list[dict]:
     if nivel_minimo is not None:
         consulta = consulta.filter(nivel__gte=nivel_minimo)
+    # Una captura o un texto sin enlaces no tiene web: no va en el ranking de webs.
     return list(
-        consulta.values("dominio")
+        consulta.exclude(dominio="").values("dominio")
         .annotate(cantidad=Count("id"), nivel=Max("nivel"))
         .order_by("-cantidad", "dominio")[:TOP]
     )
@@ -313,6 +314,8 @@ def pendientes() -> dict:
         "reportes": reportes_pendientes.count(),
         "pedidos": pedidos_pendientes.count(),
         "casos": len(webs),
+        # Inactiva = sin observaciones en 30 días; se calcula al leer (tarea 47).
+        "campanas_activas": Campana.objects.activas().count(),
     }
 
 

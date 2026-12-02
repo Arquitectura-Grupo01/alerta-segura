@@ -53,6 +53,19 @@ class Analisis(models.Model):
     desde_cache = models.BooleanField(default=False)
     # Queda vacío hasta el registro estadístico.
     departamento = models.CharField(max_length=40, blank=True)
+    # Captura, QR o texto del que salió este enlace. Vacío en un enlace pegado.
+    origen = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.CASCADE, related_name="enlaces"
+    )
+    # Huella del texto ya enmascarado (`analisis.huella.simhash`), para agrupar campañas
+    # sin guardar el texto. Vacía en un enlace.
+    huella = models.BigIntegerField(null=True, blank=True, db_index=True)
+    # Forma de la ruta del enlace sin tramos que identifiquen a alguien. Como la URL, solo
+    # con Peligroso o Peligro alto: sirve para agrupar campañas.
+    patron_ruta = models.CharField(max_length=120, blank=True)
+    # De una captura, un QR o un texto: solo códigos (categorías encontradas, estado del
+    # modelo local, tipo de QR). Nunca el texto ni la imagen.
+    contenido = models.JSONField(default=dict, blank=True)
 
     class Meta:
         verbose_name = "análisis"
@@ -62,8 +75,14 @@ class Analisis(models.Model):
     def __str__(self):
         return f"{self.dominio} ({self.get_nivel_display()})"
 
+    @property
+    def nivel_clave(self) -> str:
+        """Nombre corto del nivel para clases CSS e íconos, como `Nivel.clave`."""
+        return Nivel(self.nivel).clave
+
     def save(self, *args, **kwargs):
         # La regla vive en el modelo para que ningún camino guarde la URL de un resultado leve.
         if self.nivel < Nivel.PELIGROSO:
             self.url = ""
+            self.patron_ruta = ""
         super().save(*args, **kwargs)

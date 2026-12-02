@@ -7,6 +7,7 @@ que importa httpx: el analizador de URL y las fuentes externas usan solo pedir_u
 """
 import http.cookiejar
 import ipaddress
+import json
 import logging
 import socket
 import time
@@ -16,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpcore
 import httpx
+from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,14 @@ RESULTADO_RESPUESTA_GRANDE = "respuesta_demasiado_grande"
 RESULTADO_TIEMPO_AGOTADO = "tiempo_agotado"
 RESULTADO_ERROR_DE_RED = "error_de_red"
 
+# Modelo de lenguaje local (tarea 51). Es la única excepción a la política: corre en la
+# misma máquina o en la red privada del equipo, que validar_url rechaza. Solo se llega a
+# la dirección que fija el operador en ALERTA_MODELO_URL, nunca a una que mande la persona,
+# y solo con un POST a esta ruta, sin redirecciones ni proxies. Ver docs/decisiones.md.
+RUTA_MODELO = "/api/chat"
+MAX_SEGUNDOS_MODELO = 180
+MAX_BYTES_RESPUESTA_MODELO = 256 * 1024
+
 
 class DestinoBloqueado(Exception):
     """El destino resuelve a una red que la plataforma nunca debe contactar.
@@ -75,6 +85,9 @@ class RespuestaSegura:
     motivo: str = ""
 
 
+_PREFIJO_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
 def ip_es_publica(valor: str) -> bool:
     try:
         ip = ipaddress.ip_address(valor)
@@ -83,6 +96,10 @@ def ip_es_publica(valor: str) -> bool:
     # ::ffff:127.0.0.1 es loopback disfrazado de IPv6: se evalúa la IPv4 real.
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
+    # 64:ff9b::/96 (NAT64) lleva una IPv4 en sus últimos 32 bits, y un traductor de red la
+    # conecta como IPv4. Se evalúa esa IPv4, igual que con las mapeadas.
+    elif isinstance(ip, ipaddress.IPv6Address) and ip in _PREFIJO_NAT64:
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     # is_global excluye privadas, loopback, link-local (incluye 169.254.169.254,
     # metadata de nube), reservadas, CGNAT 100.64/10 y 0.0.0.0/8.
     return ip.is_global and not ip.is_multicast
@@ -407,6 +424,84 @@ def pedir_url(
                 _auditar_bloqueo("url_invalida", salto + 1)
                 return RespuestaSegura(RESULTADO_BLOQUEADO, saltos=salto + 1, motivo="url_invalida")
     raise AssertionError("inalcanzable")  # pragma: no cover
+
+
+class ModeloNoDisponible(Exception):
+    """El modelo local no dio una respuesta usable. `motivo` es un código corto."""
+
+    def __init__(self, motivo: str):
+        super().__init__(motivo)
+        self.motivo = motivo
+
+
+def url_del_modelo() -> str:
+    """La dirección completa del modelo según la configuración, o "" si está apagado.
+
+    Exige http o https, un host y nada más que una ruta base: ni usuario, ni contraseña,
+    ni parámetros. Una configuración rara apaga el modelo en vez de salir a otro lado.
+    """
+    base = settings.ALERTA_MODELO_URL.strip()
+    if not base:
+        return ""
+    partes = urlsplit(base)
+    if (
+        partes.scheme not in ESQUEMAS_PERMITIDOS
+        or not partes.hostname
+        or partes.username
+        or partes.password
+        or partes.query
+        or partes.fragment
+    ):
+        return ""
+    return f"{partes.scheme}://{partes.netloc}{partes.path.rstrip('/')}{RUTA_MODELO}"
+
+
+def pedir_modelo(cuerpo: dict, segundos: float, *, transporte=None) -> dict:
+    """Manda un pedido al modelo local y devuelve su JSON.
+
+    Lanza ModeloNoDisponible con motivo "apagado", "tiempo_agotado", "error_de_red",
+    "http_<código>", "respuesta_demasiado_grande" o "respuesta_invalida". El token de
+    ALERTA_MODELO_TOKEN, si existe, va como Bearer: sirve cuando el modelo está detrás de
+    un proxy que autentica. transporte existe para los tests (httpx.MockTransport).
+    """
+    url = url_del_modelo()
+    if not url:
+        raise ModeloNoDisponible("apagado")
+    plazo = min(max(float(segundos), 1.0), MAX_SEGUNDOS_MODELO)
+    limite = time.monotonic() + plazo
+    encabezados = {"Content-Type": "application/json", "Accept": "application/json"}
+    if settings.ALERTA_MODELO_TOKEN:
+        encabezados["Authorization"] = f"Bearer {settings.ALERTA_MODELO_TOKEN}"
+    cliente = httpx.Client(
+        transport=transporte or _TransporteConPlazo(limite),
+        follow_redirects=False,
+        trust_env=False,
+        timeout=httpx.Timeout(plazo, connect=TIMEOUT_CONEXION_SEGUNDOS),
+        limits=httpx.Limits(max_keepalive_connections=0),
+        headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"},
+    )
+    try:
+        with cliente, cliente.stream(
+            "POST", url, content=json.dumps(cuerpo).encode(), headers=encabezados
+        ) as respuesta:
+            if respuesta.status_code != 200:
+                raise ModeloNoDisponible(f"http_{respuesta.status_code}")
+            datos, resultado = _leer_cuerpo(respuesta, limite)
+    except httpx.TimeoutException:
+        raise ModeloNoDisponible(RESULTADO_TIEMPO_AGOTADO) from None
+    except httpx.HTTPError:
+        raise ModeloNoDisponible(RESULTADO_ERROR_DE_RED) from None
+    if resultado != RESULTADO_OK:
+        raise ModeloNoDisponible(resultado)
+    if len(datos) > MAX_BYTES_RESPUESTA_MODELO:
+        raise ModeloNoDisponible(RESULTADO_RESPUESTA_GRANDE)
+    try:
+        respuesta_json = json.loads(datos)
+    except ValueError:
+        raise ModeloNoDisponible("respuesta_invalida") from None
+    if not isinstance(respuesta_json, dict):
+        raise ModeloNoDisponible("respuesta_invalida")
+    return respuesta_json
 
 
 def _con_saltos(respuesta: RespuestaSegura, saltos: int) -> RespuestaSegura:

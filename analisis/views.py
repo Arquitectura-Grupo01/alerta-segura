@@ -2,6 +2,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from analisis import contenido as analisis_de_contenido
+from analisis.imagen import MAX_BYTES as MAX_BYTES_IMAGEN
+from analisis.imagen import VACIA, ImagenInvalida
 from analisis.models import Analisis
 from analisis.normalizacion import LARGO_MAXIMO, URLInvalida, normalizar
 from analisis.orquestador import (
@@ -12,8 +15,10 @@ from analisis.orquestador import (
     senales_de,
 )
 from catalogo.models import CanalOficial
-from core.entrada import ANALISIS, limitar
+from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
+from core.ubicacion import departamento_de
+from motor.contenido import NOMBRE_TIPO, explicar_contenido, nombres_de_indicadores
 from motor.explicacion import (
     NOTA_FUENTES,
     OCUPADO,
@@ -25,8 +30,13 @@ from motor.explicacion import (
 )
 from motor.modalidades import MODALIDADES
 from motor.riesgo import Nivel, calcular
+from motor.versiones import version
 
 ESPERA_SI_OCUPADO_SEGUNDOS = 10
+# Un mensaje de WhatsApp o un SMS cabe con holgura.
+LARGO_MAXIMO_TEXTO = 5000
+TEXTO_VACIO = "Pega el texto del mensaje que recibiste."
+TEXTO_LARGO = "El texto es muy largo. Pega solo el mensaje que recibiste."
 # Los valores de `curacion.models.ReporteDesacuerdo.Tipo`. Esta app no importa de curacion.
 REPORTES_RECIBIDOS = ("era_estafa", "era_legitimo")
 
@@ -47,7 +57,8 @@ def analizar(request):
     # Muchas direcciones de una misma web desde un mismo origen: la cola lo muestra.
     anotar_consulta(request, enlace.dominio, enlace.url)
     try:
-        analisis = analizar_enlace(enlace)
+        # La IP solo se usa aquí, en memoria, para estimar el departamento.
+        analisis = analizar_enlace(enlace, departamento_de(ip_del_cliente(request)))
     except Ocupado:
         respuesta = _volver_al_inicio(request, OCUPADO, texto, estado=503)
         respuesta["Retry-After"] = str(ESPERA_SI_OCUPADO_SEGUNDOS)
@@ -55,12 +66,59 @@ def analizar(request):
     return redirect("resultado", publico=analisis.publico)
 
 
+@require_POST
+@limitar(ANALISIS)
+def analizar_imagen(request):
+    """Recibe una captura o la foto de un QR, la analiza y redirige a su resultado.
+
+    La imagen se lee en memoria (FILE_UPLOAD_MAX_MEMORY_SIZE cubre los 5 MB) y nunca se
+    guarda. El archivo se cierra al terminar, también si el análisis falla.
+    """
+    archivo = request.FILES.get("imagen")
+    if archivo is None:
+        return _volver_al_inicio(request, "", "", estado=400, error_imagen=VACIA)
+    try:
+        if archivo.size > MAX_BYTES_IMAGEN:
+            raise ImagenInvalida("La imagen pesa más de 5 MB. Sube una captura de pantalla.")
+        datos = archivo.read(MAX_BYTES_IMAGEN + 1)
+        # La IP solo se usa aquí, en memoria, para estimar el departamento.
+        analisis = analisis_de_contenido.analizar_imagen(
+            datos, departamento_de(ip_del_cliente(request))
+        )
+    except ImagenInvalida as error:
+        # Los mensajes de ImagenInvalida están escritos para la persona.
+        return _volver_al_inicio(request, "", "", estado=400, error_imagen=str(error))
+    finally:
+        archivo.close()
+    return redirect("resultado", publico=analisis.publico)
+
+
+@require_POST
+@limitar(ANALISIS)
+def analizar_texto(request):
+    """Recibe el texto de un mensaje, lo analiza con las reglas y revisa sus enlaces."""
+    texto = request.POST.get("texto", "")
+    if not texto.strip():
+        return _volver_al_inicio(request, "", "", estado=400, error_texto=TEXTO_VACIO)
+    if len(texto) > LARGO_MAXIMO_TEXTO:
+        return _volver_al_inicio(
+            request, "", "", estado=400, error_texto=TEXTO_LARGO,
+            texto=texto[:LARGO_MAXIMO_TEXTO],
+        )
+    analisis = analisis_de_contenido.analizar_mensaje(
+        texto, departamento_de(ip_del_cliente(request))
+    )
+    return redirect("resultado", publico=analisis.publico)
+
+
 @require_GET
 def resultado(request, publico):
     """Muestra un análisis guardado. Quien no tiene su identificador no puede verlo."""
     analisis = get_object_or_404(Analisis, publico=publico)
+    if analisis.tipo_entrada != Analisis.Tipo.ENLACE:
+        return _resultado_de_contenido(request, analisis)
     # Con las mismas señales y la misma versión de reglas, el motor da el mismo veredicto.
-    veredicto = calcular(senales_de(analisis))
+    veredicto = calcular(senales_de(analisis), version(analisis.version_reglas))
     recorrido = Recorrido(analisis.redirecciones, analisis.dominio_origen)
     explicacion = explicar(
         veredicto,
@@ -92,6 +150,34 @@ def resultado(request, publico):
     return respuesta
 
 
+def _resultado_de_contenido(request, analisis: Analisis):
+    """Resultado de una captura, un QR o un texto, con el detalle de cada enlace."""
+    nivel, propio = analisis_de_contenido.veredicto_de(analisis)
+    contenido = analisis_de_contenido.contenido_para_explicar(analisis)
+    visible = analisis_de_contenido.visible_de(analisis)
+    nombres = nombres_de_indicadores()
+    contexto = {
+        "nivel": nivel,
+        "tipo": NOMBRE_TIPO.get(contenido.tipo, ""),
+        "explicacion": explicar_contenido(nivel, contenido, propio),
+        "enlaces": analisis.enlaces.order_by("-nivel", "pk"),
+        "qr": visible.get("qr", []),
+        "citas": [
+            {**cita, "nombre": nombres.get(cita["codigo"], "")}
+            for cita in visible.get("citas", [])
+        ],
+        "extracto": visible.get("extracto", ""),
+        "modelo": analisis.contenido.get("modelo") or {},
+        "fecha": analisis.fecha_analisis,
+        "mostrar_guia": nivel >= Nivel.TEN_CUIDADO,
+        "publico": analisis.publico,
+        "reporte": _reporte_recibido(request),
+    }
+    respuesta = render(request, "resultado_contenido.html", contexto)
+    respuesta["Cache-Control"] = "no-store"
+    return respuesta
+
+
 def _reporte_recibido(request) -> str:
     reporte = request.GET.get("reporte", "")
     return reporte if reporte in REPORTES_RECIBIDOS else ""
@@ -116,9 +202,8 @@ def modalidades(request):
     return render(request, "modalidades.html", {"modalidades": MODALIDADES})
 
 
-def _volver_al_inicio(request, error, texto, estado):
-    respuesta = render(
-        request, "inicio.html", {"error": error, "enlace": texto[:LARGO_MAXIMO]}, status=estado
-    )
+def _volver_al_inicio(request, error, enlace, estado, **otros):
+    contexto = {"error": error, "enlace": enlace[:LARGO_MAXIMO], **otros}
+    respuesta = render(request, "inicio.html", contexto, status=estado)
     respuesta["Cache-Control"] = "no-store"
     return respuesta

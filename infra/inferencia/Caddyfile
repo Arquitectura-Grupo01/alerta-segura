@@ -1,0 +1,43 @@
+# Proxy del servidor de inferencia. Única puerta hacia Ollama.
+#
+# DIRECCION_PUBLICA es el nombre con el que el backend llega aquí, por ejemplo
+# inferencia.ejemplo.pe (Caddy saca el certificado solo). Con un túnel, que ya cifra el
+# tráfico, se usa el sitio :8080 de abajo. Vacía, el contenedor la deja en localhost: un
+# sitio sin dirección sería tomado como el bloque de opciones globales. TOKEN_INFERENCIA viene de .env: es el mismo
+# valor que el backend tiene en ALERTA_MODELO_TOKEN.
+
+(solo_chat) {
+	@autorizado {
+		method POST
+		path /api/chat
+		header Authorization "Bearer {$TOKEN_INFERENCIA}"
+	}
+	handle @autorizado {
+		# Una imagen de 1280 px en base64 pesa menos de 1 MB.
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy {$OLLAMA_INTERNO:ollama:11434} {
+			transport http {
+				response_header_timeout 60s
+			}
+		}
+	}
+	# Sin token, con otro método o en otra ruta: como si no existiera.
+	handle {
+		respond 404
+	}
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}
+
+{$DIRECCION_PUBLICA:localhost} {
+	import solo_chat
+}
+
+:8080 {
+	import solo_chat
+}

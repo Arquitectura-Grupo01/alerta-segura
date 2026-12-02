@@ -1,12 +1,16 @@
+import json
 import os
+import re
 from datetime import date
 
 from django.conf import settings
 from django.db import connection
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.templatetags.static import static
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_safe
 
 
 @never_cache
@@ -41,8 +45,95 @@ def ready(request):
 
 
 
+# Lo mismo que busca static/js/inicio.js al pegar un mensaje: enlace con esquema o www,
+# dominio con extensión o IPv4. El texto lo manda cualquiera por GET, así que el patrón
+# tiene que correr en tiempo lineal: un dominio solo empieza al inicio de una palabra
+# (si no, la búsqueda repasaría «a.a.a.a…» desde cada letra), sus etiquetas no se
+# devuelven una vez leídas (`++`, Python 3.11 o más) y un punto solo cierra una etiqueta
+# si sigue otra, para que «ejemplo.com.» al final de una oración se reconozca igual.
+_PATRON_ENLACE = re.compile(
+    r"""(?:https?://|www\.)[^\s<>"'«»]+"""
+    r"""|(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?=[a-z0-9]))++[a-z]{2,24}"""
+    r"""(?::\d{2,5})?(?:[/?#][^\s<>"'«»]*)?"""
+    r"""|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{2,5})?(?:[/?#][^\s<>"'«»]*)?""",
+    re.IGNORECASE,
+)
+# Con rstrip y no con una expresión `[...]+$`, que con muchos «!» seguidos es cuadrática.
+_PUNTUACION_FINAL = """.,;:!?)]}»"'"""
+_LARGO_MAXIMO_COMPARTIDO = 2048
+
+
+def _enlace_compartido(request) -> str:
+    """El primer enlace de lo que otra app compartió (?url=, ?text= y ?title=), o "".
+
+    Solo sirve para llenar el campo: aquí no se analiza nada.
+    """
+    for nombre in ("url", "text", "title"):
+        texto = request.GET.get(nombre, "")[:20000]
+        encontrado = _PATRON_ENLACE.search(texto.strip())
+        if encontrado:
+            limpio = encontrado.group(0).rstrip(_PUNTUACION_FINAL)
+            return limpio[:_LARGO_MAXIMO_COMPARTIDO]
+    return ""
+
+
 def inicio(request):
-    return render(request, "inicio.html")
+    """Página de inicio. Si llega un enlace compartido, deja el campo lleno sin analizarlo."""
+    enlace = _enlace_compartido(request)
+    return render(request, "inicio.html", {"enlace": enlace} if enlace else {})
+
+
+@require_safe
+def manifiesto(request):
+    """Manifiesto de la app instalable, con Web Share Target por GET: abre el inicio con el
+    campo lleno y la persona pulsa Analizar."""
+    contenido = {
+        "id": "/",
+        "name": "Alerta Segura",
+        "short_name": "Alerta Segura",
+        "description": "Revisa si un enlace que te llegó puede ser una estafa.",
+        "lang": "es",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#0A141B",
+        "theme_color": "#0A141B",
+        "icons": [
+            {"src": static("img/icono-192.png"), "sizes": "192x192", "type": "image/png",
+             "purpose": "any"},
+            {"src": static("img/icono-512.png"), "sizes": "512x512", "type": "image/png",
+             "purpose": "any"},
+            {"src": static("img/icono-maskable-512.png"), "sizes": "512x512",
+             "type": "image/png", "purpose": "maskable"},
+        ],
+        "share_target": {
+            "action": reverse("inicio"),
+            "method": "GET",
+            "params": {"title": "title", "text": "text", "url": "url"},
+        },
+    }
+    respuesta = HttpResponse(
+        json.dumps(contenido, ensure_ascii=False), content_type="application/manifest+json"
+    )
+    respuesta["Cache-Control"] = "no-cache"
+    return respuesta
+
+
+SERVICE_WORKER = """// Alerta Segura: service worker mínimo, solo para que la app sea instalable.
+// No guarda nada: ni respuestas del sitio, ni enlaces, ni textos analizados.
+// Sin respondWith, cada solicitud sigue su camino normal hacia la red.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (evento) => evento.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", () => {});
+"""
+
+
+@require_safe
+def service_worker(request):
+    """El service worker va en la raíz para que su alcance sea todo el sitio."""
+    respuesta = HttpResponse(SERVICE_WORKER, content_type="text/javascript")
+    respuesta["Cache-Control"] = "no-cache"
+    return respuesta
 
 
 @require_GET

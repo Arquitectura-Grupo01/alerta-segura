@@ -62,6 +62,8 @@ MOTIVOS_REGLA = MappingProxyType({
     "web_nueva": "La web se creó hace {edad}. Muchas estafas usan webs recién creadas.",
     "fuente_no_concluyente": "Un servicio de seguridad la marca como peligrosa, pero no dice "
     "de qué tipo. No alcanza para confirmarlo.",
+    "instrucciones_ocultas": "Trae órdenes escondidas para engañar a programas como este. "
+    "Un mensaje normal no las tiene.",
     "cobertura_baja": "Todavía no tenemos datos suficientes para decir que es segura.",
     # La misma regla cuando no se encontró nada en contra: no debe sonar a acusación.
     "cobertura_baja_sin_hallazgos": "No encontramos nada malo, pero nos falta información "

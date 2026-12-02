@@ -9,7 +9,8 @@ from django.db.models import F
 
 from core.models import InvalidacionDominio
 from core.resultados import CACHE, clave_de_resultado, contadores_de
-from motor.riesgo import VERSION_INICIAL, Nivel, Veredicto
+from motor.riesgo import Nivel, Veredicto
+from motor.versiones import version_activa
 
 HORA = 60 * 60
 VIGENCIA_SEGUNDOS = {
@@ -61,7 +62,7 @@ def invalidar_url(url: str) -> None:
     La siguiente consulta de esa URL se analiza de nuevo. Las demás URLs de la web siguen
     en la caché; para dejarlas a todas sin efecto está `invalidar_dominio`.
     """
-    caches[CACHE].delete(clave_de_resultado(url, VERSION_INICIAL.numero))
+    caches[CACHE].delete(clave_de_resultado(url, version_activa().numero))
 
 
 def invalidar_dominio(dominio: str) -> None:

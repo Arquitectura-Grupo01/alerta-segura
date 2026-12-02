@@ -16,6 +16,17 @@ def cache_limpia():
 
 
 @pytest.fixture(autouse=True)
+def reglas_sin_memoria():
+    """La versión de reglas activa queda en la memoria del proceso. Cada test la lee de su
+    propia base: sin esto, una versión aplicada en un test seguiría activa en el siguiente."""
+    from motor import versiones
+
+    versiones.olvidar()
+    yield
+    versiones.olvidar()
+
+
+@pytest.fixture(autouse=True)
 def analisis_sin_red(monkeypatch):
     """Ningún test sale a internet. El análisis de un enlace recibe «error_de_red» salvo que
     el test ponga sus propias respuestas, y el registro de IANA guardado se vacía."""

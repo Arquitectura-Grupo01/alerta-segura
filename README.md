@@ -6,49 +6,51 @@ Las reglas de contribución, para personas y agentes de IA, están en [AGENTS.md
 
 ## Estado actual
 
-El repositorio contiene la base del sistema, el pipeline y un primer análisis de enlaces, todavía sin catálogo de marcas ni consola interna.
+Funcionan las tres fases del plan: enlaces, interfaz y consola (v1), capturas y QR (v2), y texto, reglas versionadas y campañas (v3). También el registro estadístico, el panel y la instalación como app (PWA). Quedan fuera la consulta de números telefónicos, que el equipo todavía no decide, y lo que solo se puede comprobar con la plataforma desplegada (ver [Pendiente](#pendiente)).
 
-Implementado:
+Lo que recibe el ciudadano:
 
-- Orquestador, registro y caché de resultados. `/analizar` busca primero un resultado vigente; si no hay, analiza, lo guarda y redirige a `/resultado/<uuid>/`, que tiene un identificador aleatorio. Cada consulta deja una fila en `Analisis` con el dominio, el nivel, el puntaje, las señales y el estado de cada fuente. La URL completa se guarda solo con Peligroso o Peligro alto. La caché (`core/resultados.py` lee y `motor/cache.py` escribe) usa como clave el SHA-256 de la URL normalizada más la versión de reglas y dura 72 h, 24 h o 6 h según el nivel. Invalidar un dominio sube un contador en una tabla y deja sin efecto todos sus resultados. Una entrada que no coincide con sus señales se descarta. `manage.py cargar_datos_demo` crea análisis ficticios.
-- Análisis de enlaces (`analisis/` y `motor/`). `/analizar` lee el enlace como lo lee el navegador y lo sigue desde el servidor con `pedir_url`, hasta 3 redirecciones en total contando las de `<meta http-equiv="refresh">` y la cabecera `Refresh`. Revisa con heurísticas locales la dirección pegada y la de destino, y busca por RDAP la edad de las dos webs. Manda la más nueva; un dominio sin RDAP, como los `.pe`, un acortador o un alojamiento compartido como netlify.app no dan edad. `motor` calcula el nivel y lo explica con 3 a 5 motivos. Sin fuentes externas la cobertura no llega a 70 % y el resultado nunca es Seguro.
-- Interfaz común de las fuentes externas (`inteligencia/fuentes.py`). Cada proveedor es una subclase de `Fuente` que responde detección, sin detecciones, desconocido o falló. Sin detecciones exige un análisis vigente del proveedor, con un plazo que depende de la edad de la web; si es más viejo, cuenta como desconocido. La clase base pone el circuit breaker, que se abre al tercer fallo seguido y reintenta a los 5 minutos, la cuota diaria y por minuto y el presupuesto global por hora. `consultar_fuentes` las llama en paralelo con un plazo total, y el análisis sigue aunque fallen todas. Las respuestas crudas van a una caché técnica aparte, 24 h como máximo, y `inteligencia/claves.py` quita las claves de API de los logs. El detalle técnico del resultado dice el estado de cada fuente consultada.
-- Seis fuentes externas, una por archivo en `inteligencia/`. Cada una se activa al definir su clave y sin ella se omite. Ver [Fuentes externas](#fuentes-externas).
-- Botón «Avisar a un familiar» en el resultado, desde Ten cuidado (`static/js/resultado.js`). Abre el menú de compartir del celular, o copia el texto donde no existe, con el nivel, el dominio desactivado (`ejemplo[.]com`) y la primera acción. Nunca comparte el enlace.
-- Guía «Ya hice clic, di mis datos o pagué» en `/guia/` (`templates/guia.html`). Pasos numerados para cinco situaciones, qué pruebas guardar y dónde denunciar. No tiene formularios ni pide datos. Enlaza solo a sitios oficiales verificados, con la fecha en un comentario de la plantilla, y no trae teléfonos de entidades porque no se pudieron verificar. El inicio y todo resultado desde Ten cuidado llevan a ella.
-- Reporte de desacuerdo en cada resultado (`curacion/`): «Sí, era estafa» o «No, era legítimo». `ReporteDesacuerdo` guarda el análisis, el tipo, la fecha y el estado pendiente, sin IP, texto libre ni datos de quien lo envía. `/resultado/<uuid>/reporte/` acepta 10 reportes por hora desde un mismo origen y responde 429 al resto. Ningún reporte cambia el veredicto ni la caché: solo suma al contador de la reputación propia, que el motor no lee. El agradecimiento no promete cambios. Hasta que exista la cola de curación, el admin los muestra solo para leer.
-- Páginas legales y de confianza, enlazadas desde el pie: privacidad, términos de uso, «Cómo verificamos» y «Mi web aparece por error». En esta última, el dueño de una web deja el nombre de su web y un mensaje, que se guarda enmascarado y entra pendiente como `SolicitudRevision`; comparte el límite de 10 por hora con los reportes y no pide correo. `/.well-known/security.txt` sigue el RFC 9116 y vence el 2027-11-01. El único dominio oficial se lee de `ALERTA_DOMINIO_OFICIAL`.
-- Estafas frecuentes en el Perú (`/estafas-frecuentes/`, textos en `motor/modalidades.py`): seis modalidades con cómo funciona, cómo reconocerla y qué hacer. Un resultado con hallazgos enlaza a la que sugieren las palabras de la dirección y suma su acción. Si la web imita a una marca del catálogo, el resultado la nombra y muestra sus canales oficiales activos.
-- Legibilidad (`motor/legibilidad.py`): índice de Fernández Huerta con la corrección de Law (2011). Un test mide el texto completo de cada combinación de señales y cada sección de las estafas frecuentes, y exige 70 o más.
-- Base de reputación propia (`motor/reputacion.py`): por web y por huella de la dirección guarda heurísticas, fecha de RDAP, suplantación, confirmación del analista y conteo de reportes. Nada de las fuentes externas ni el nivel. Un fraude confirmado por un analista da Peligro alto.
-- `/health/` responde si el proceso está vivo y devuelve el ambiente y el commit desplegado. `/ready/` confirma que la aplicación alcanza la base de datos.
-- `static/js/accesibilidad.js` guarda en `localStorage` (no en una cookie) el tamaño del texto (normal, grande o muy grande) y el modo de alto contraste, y los aplica como atributos de `<html>` antes de pintar la página. El panel «Ajustes de lectura» de `base.html` solo aparece si ese script corre. `base.html` tiene además un enlace «Saltar al contenido». Los controles miden 48 px de alto como mínimo, y `tests/test_accesibilidad.py` mide los colores de los dos modos (4,5:1 en el normal, 7:1 en el de alto contraste) y revisa la estructura de cada página. El job `accesibilidad` del CI renderiza las páginas y las revisa con axe-core (`scripts/accesibilidad/`).
-- `templates/400.html`, `403.html`, `403_csrf.html`, `404.html`, `429.html` y `500.html` son las páginas de error, en español sencillo, con el diseño del sitio y un enlace al inicio. Ninguna muestra trazas, rutas ni el mensaje de la excepción. Las cuatro primeras extienden `error_base.html`; la 500 es independiente porque Django la renderiza sin contexto y la causa del error puede ser la base de datos.
-- `core/entrada.py` es la capa de entrada. `limitar` pone un tope por IP a `/analizar` (30 análisis cada 10 minutos) y responde 429 con `Retry-After` antes de resolver DNS o abrir conexiones. La IP sale de `X-Forwarded-For` según `ENTRADA_PROXIES_CONFIABLES` (2 en producción, 0 en los demás ambientes), se agrupa por /64 en IPv6 y solo se guarda como HMAC con expiración. `consumir_presupuesto_externo` limita las consultas a servicios externos por hora. `LimiteDeTamanoMiddleware` rechaza con 413 las solicitudes de más de 5 MB y con 400 un `Content-Length` inválido, y Django corta con 400 los formularios de más de 128 KB.
-- `core/net.py` contiene la política de salida a internet. `validar_url` exige `http` o `https` y puerto 80 o 443, y rechaza el host si alguna de sus IP no es pública: redes privadas, loopback, link-local, metadatos de nube, CGNAT, multicast o IPv4 dentro de IPv6. `pedir_url` es la única función que sale a internet y el único lugar donde se importa `httpx`: valida cada destino, se conecta a la IP ya validada con el `Host` y el SNI originales, sigue hasta 3 redirecciones validando cada salto, corta la conexión a los 2 s, la solicitud completa a los 10 s aunque el servidor mande las cabeceras de a un byte, y la respuesta a los 2 MB ya descomprimidos. Quien la llama puede bajar el máximo de redirecciones y el plazo, nunca subirlos. Solo acepta gzip y lo descomprime con tope. GET, HEAD y POST, sin cookies, sin credenciales de la URL y sin leer proxies del entorno. Cada destino bloqueado deja un evento de auditoría sin host ni IP, y `httpx` no escribe las URLs pedidas en el log. Las fuentes externas pueden mandar cabeceras propias y un formulario por POST; en ese caso no se sigue ninguna redirección, para que su clave nunca llegue a otro servidor.
-- Cabecera Content-Security-Policy en todas las respuestas (`core/middleware.py`), sin scripts ni estilos en línea.
-- Cabeceras de seguridad fijas en todas las respuestas (`core/middleware.py`): Permissions-Policy, que solo deja la cámara del propio sitio, Cross-Origin-Opener-Policy, Cross-Origin-Embedder-Policy y Cross-Origin-Resource-Policy. Toda respuesta sin política de caché propia sale con `Cache-Control: no-store`, y los estáticos no llevan `Access-Control-Allow-Origin`.
-- La cookie de CSRF es HttpOnly. El JavaScript propio no la lee: si hace un POST, toma el token del formulario.
-- Settings por ambiente (`dev`, `test`, `prod`) leídos de variables de entorno. `prod` activa la redirección a HTTPS, cookies `Secure`, HSTS, `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy` y TLS obligatorio hacia PostgreSQL.
-- Admin de Django en una ruta configurable.
-- Celery configurado con Redis como broker, sin tareas definidas.
-- Caché compartida entre procesos (`config/settings/cache.py`): Redis en local y una tabla de PostgreSQL con tope de 5000 filas en Render. La caché técnica de las fuentes externas y la de resultados van en otras dos tablas, para que no desplacen a los contadores del rate limit. `scripts/entrypoint.sh` crea la tabla con `createcachetable` al arrancar. Los tests usan `LocMemCache`.
-- Imagen Docker multi-stage que se ejecuta con un usuario sin privilegios. En local y en el CI la aplicación entra a PostgreSQL con un rol sin superusuario.
-- Auditoría de solo agregar (`core/models.py`, `core/auditoria.py`): el modelo `EventoAuditoria` rechaza editar y borrar, también en bloque, y el admin lo muestra solo de lectura. Las demás apps registran con `registrar_evento(tipo, usuario=..., objeto=..., motivo=..., detalle=...)`, que enmascara los textos y rechaza IP y URLs. Todavía no hay trigger en PostgreSQL ni cadena de hashes.
-- Enmascarado de datos personales (`core/enmascarado.py`): `enmascarar(texto)` reemplaza de forma irreversible tarjetas, CCI, cuentas, teléfonos, DNI, correos y montos por marcadores como `[DNI]`. Normaliza con NFKC y quita caracteres invisibles para que no se esquive, corta el texto a 20 000 caracteres y usa expresiones sin cuantificadores anidados. `FiltroEnmascarado` lo aplica a todo mensaje de log, a sus argumentos y a las trazas, y `registrar_evento` lo aplica a lo que guarda.
-- Pipeline de GitHub Actions con tests, cobertura, análisis estático, auditoría de dependencias, detección de secretos, escaneo de la imagen, despliegue a Dev y Prod, smoke test y DAST.
-- 1177 tests en `tests/` sobre los endpoints de salud, la página de inicio, la CSP y las demás cabeceras de seguridad, la política de salida, la capa de entrada, las páginas de error, la accesibilidad, la caché, la auditoría, el enmascarado, las conexiones salientes, el análisis de enlaces, las fuentes externas, la guía, el orquestador con su caché y los settings.
+- Enlaces (`/analizar/`). La dirección se normaliza, se sigue desde el servidor con `core.net.pedir_url` hasta 3 redirecciones, se revisa con heurísticas propias, con la edad de la web por RDAP, con el catálogo de marcas y con seis fuentes externas. `motor` calcula el nivel y lo explica con 3 a 5 motivos. Sin fuentes externas la cobertura no llega a 70 % y el resultado nunca es Seguro.
+- Capturas de pantalla y fotos de un QR (`/analizar/imagen/`). La imagen se valida por su firma (JPG, PNG o WEBP, 5 MB y 40 millones de píxeles como máximo), se lee en memoria y nunca se guarda. Un QR se decodifica con zxing-cpp; uno de pago muestra el comercio y la ciudad para compararlos con la app. La captura va, reducida a 1280 px y sin metadatos, al servidor de inferencia del equipo, donde un modelo multimodal (Qwen3-VL 4B) devuelve la transcripción y los indicadores que ve. Los enlaces de la imagen o del QR pasan por el análisis de enlaces.
+- Texto de un mensaje (`/analizar/texto/`), hasta 5000 caracteres. `analisis/texto.py` busca pedidos de claves o de pago, urgencia, premios, suplantación, órdenes escondidas para engañar a programas como este y las modalidades peruanas frecuentes, y extrae los enlaces.
+- El nivel de una captura, un QR o un texto es el más alto entre lo que dice el contenido y lo que salió de sus enlaces. Sin texto ni enlaces que revisar, el mínimo es Ten cuidado: la plataforma nunca dice que una imagen es segura sin evidencia.
+- Resultado en `/resultado/<uuid>/`, con identificador aleatorio y `Cache-Control: no-store`: nivel, motivos, qué hacer, detalle técnico colapsado, botón «Avisar a un familiar» desde Ten cuidado y reporte de desacuerdo. Lo que se vio en la imagen (citas, extracto y contenido del QR) se muestra enmascarado y vive 24 h en la caché técnica.
+- Guía «Ya hice clic, di mis datos o pagué» (`/guia/`), estafas frecuentes en el Perú (`/estafas-frecuentes/`), páginas legales, `security.txt` y el formulario «Mi web aparece por error».
+- Instalable como app (`manifest.webmanifest`, `sw.js` y `static/js/pwa.js`). En Android aparece en el menú de compartir: un enlace compartido llega al inicio ya pegado.
+- Ajustes de lectura (tamaño del texto y alto contraste) guardados en `localStorage`, controles de 48 px, contraste medido por tests y revisión con axe-core en el CI.
 
-Planificado según el informe del Hito 1, sin código todavía:
+El modelo multimodal:
 
-| Fase | Alcance |
-|---|---|
-| v1 | Análisis de enlaces con fuentes de Threat Intelligence, análisis del dominio, comparación con el catálogo de marcas peruanas, motor de riesgo y de explicación, caché de resultados, detalle técnico opcional, guía para quien ya interactuó, reporte de desacuerdo, consola interna con MFA y roles, curación, invalidación de resultados y auditoría |
-| v2 | Análisis de capturas de pantalla (OCR) y de códigos QR |
-| v3 | Análisis del texto del mensaje con reglas propias, agrupación en campañas y reglas con versiones |
-| Al final | Registro estadístico anonimizado y panel de estadísticas. Consulta de números telefónicos, cuyo diseño el equipo todavía no decide |
+- Solo el backend lo llama, con `core.net.pedir_modelo`, la única excepción a la política de salida. El navegador nunca recibe su dirección ni su token.
+- El contenido de la imagen se trata como dato, nunca como orden. La respuesta se valida contra un esquema JSON estricto y se descarta entera si no cumple. Un indicador de texto solo cuenta si cita lo que transcribió; los visuales se muestran como sospecha.
+- Su opinión suma 10 puntos como máximo, nunca resta y no cuenta para la cobertura. Si está apagado, ocupado o tarda más de su plazo, el análisis sigue con el QR y los enlaces, y el resultado lo dice.
+- Una imagen a la vez por proceso, con 10 s de espera por el turno y 40 s para la respuesta (`ALERTA_MODELO_SEGUNDOS`, con tope de 45). Gunicorn corta a los 90 s.
 
-El informe ubicaba el registro estadístico, el panel y la consulta de números dentro de v1 a v3; el equipo los movió al final. El modelo de lenguaje es opcional, queda desactivado por defecto y su habilitación se evaluará después del MVP.
+La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bloqueo tras 5 intentos, sesión de 30 minutos y roles Analista y Administrador:
+
+- Panel de estadísticas con los análisis por día, nivel, tipo de entrada, modalidad y departamento, los reportes pendientes, el estado de las fuentes y las campañas activas.
+- Cola de curación de reportes, invalidación de resultados por dominio y consulta de la auditoría, que es de solo agregar.
+- Catálogo de marcas y dominios oficiales, con aprobación por TOTP e historial.
+- Reglas del motor con versiones: una versión candidata se edita, se simula contra los análisis guardados y se activa con TOTP. Cada veredicto guarda su versión.
+- Campañas: desde Ten cuidado, los análisis parecidos (misma web, mismo patrón de dirección, misma marca imitada o texto casi igual por simhash) se agrupan solos. Un analista fusiona o separa campañas con una justificación que queda en la auditoría.
+- Base de reputación propia y cuentas internas.
+
+Datos y seguridad:
+
+- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La URL completa solo con Peligroso o Peligro alto. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
+- El departamento sale de la IP con la base local de DB-IP, en memoria, sin guardar la IP.
+- Capa de entrada con rate limit por IP (30 análisis cada 10 minutos, con HMAC de la IP), tope de 5 MB por solicitud, CSRF, CSP sin código en línea, cabeceras de seguridad y `Server-Timing` con la duración de cada solicitud.
+- `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
+- `docs/pruebas-seguridad.md` cruza cada caso de `docs/seguridad.md` con su test (OWASP WSTG y ASVS).
+
+Hay 2194 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `core`, `motor` e `inteligencia`.
+
+### Pendiente
+
+- Medir en Dev el rendimiento de la tarea 56 y correr el escaneo de ZAP de la tarea 59. Las dos necesitan la plataforma desplegada.
+- Montar el servidor de inferencia en una máquina con GPU y cargar sus variables en Render (ver [Servidor de inferencia](#servidor-de-inferencia)). Sin `ALERTA_MODELO_URL`, las capturas se analizan solo por su QR y sus enlaces.
+- Probar la instalación en un Android real y el menú de compartir.
+- La prueba con 20 personas de la tarea 58.
 
 ## Arquitectura
 
@@ -56,16 +58,22 @@ Monolito modular en Django 5.2: una sola aplicación, una sola imagen Docker y s
 
 | App | Responsabilidad | Estado |
 |---|---|---|
-| `core` | Capa de entrada (validación, rate limit, CSRF, CSP), caché de resultados, auditoría, salud y validación de destinos de red | `/health/`, `/ready/`, `net.py` y la CSP |
-| `analisis` | Orquesta cada análisis y contiene los analizadores de URL, imagen y texto | Analizador de enlaces: normalización, heurísticas, redirecciones y edad del dominio |
+| `core` | Capa de entrada (validación, rate limit, CSRF, CSP), caché de resultados, auditoría, salud y validación de destinos de red | Completa. `net.py` también tiene `pedir_modelo`, la única salida hacia el servidor de inferencia |
+| `analisis` | Orquesta cada análisis y contiene los analizadores de URL, imagen y texto | Enlaces, capturas (`imagen.py` y `modelo.py`), QR (`qr.py`), texto (`texto.py`) y la unión de todo en `contenido.py` |
 | `inteligencia` | Un adaptador por proveedor de Threat Intelligence, con timeout por fuente y circuit breaker | Interfaz común y seis fuentes externas |
-| `motor` | Motor de riesgo, motor de explicación y base de reputación propia | Motor de riesgo, motor de explicación y base de reputación propia, con señales propias y sin datos de las fuentes externas |
+| `motor` | Motor de riesgo, motor de explicación y base de reputación propia | Riesgo con reglas versionadas (`versiones.py`), explicación de enlaces y de contenido, reputación propia |
 | `catalogo` | Marcas peruanas, dominios oficiales y variantes de suplantación, con versiones | Marcas y dominios oficiales, con aprobación por TOTP y auditoría |
-| `curacion` | Cola de reportes, campañas e invalidación de resultados | Reporte de desacuerdo y pedido de revisión de los dueños |
+| `curacion` | Cola de reportes, campañas e invalidación de resultados | Cola, invalidación, campañas, panel de estadísticas y purga por retención |
 
 `inteligencia` no tiene modelos y no está en `INSTALLED_APPS`.
 
 En la nube la aplicación corre en Render, con dos servicios (Dev y Prod) que usan la misma imagen, y PostgreSQL en Neon. El plan gratuito de Render no tiene workers, por eso allí Celery corre en modo eager (`CELERY_EAGER`). En local, `docker-compose.yml` levanta PostgreSQL, Redis, la aplicación y un worker de Celery.
+
+El modelo multimodal corre aparte, en un servidor de inferencia del equipo (`infra/inferencia/`): Ollama en una red interna de Docker y un proxy Caddy que solo deja pasar `POST /api/chat` con token. El ciudadano no instala ni descarga nada, y no se usa ninguna API comercial de IA.
+
+```text
+navegador ──HTTPS──▶ backend (Django) ──HTTPS + token──▶ proxy (Caddy) ──red interna──▶ Ollama
+```
 
 ## Fuentes externas
 
@@ -85,6 +93,12 @@ Una lista de bloqueo solo aporta detecciones: si la dirección no figura, queda 
 Probado con claves reales el 2026-11-13, salvo PhishTank, que no tiene clave. De ahí salieron dos correcciones. Safe Browsing v5 solo responde en protobuf y contesta 400 a `alt=json`, así que el adaptador lee el mensaje sin sumar una dependencia. La búsqueda de urlscan.io no trae el veredicto: se pide el resultado del escaneo más reciente, dos consultas como máximo por análisis. Hay que revisar estos términos cada cierto tiempo: cambian sin aviso.
 
 El detalle técnico del resultado muestra lo que contó cada fuente, en tres grupos: con evidencia, sin reportes y las que no respondieron. Según la fuente son los antivirus que la marcan, el tipo de amenaza, la marca imitada, las fechas, los reportes de abuso del servidor y dónde está alojado. Un dato que la fuente no trae no deja una línea vacía. Ese detalle es de terceros: se guarda solo en la caché técnica durante 24 h y nunca en `Analisis` ni en la caché de resultados. Pasado ese plazo, el resultado muestra solo el estado de cada fuente.
+
+## Licencias de terceros
+
+- **Ubicación aproximada por IP:** `core/datos/ip_departamento_pe.csv.gz` se genera con `scripts/generar_ip_departamento.py` a partir de la base gratuita [IP to City Lite](https://db-ip.com/db/download/ip-to-city-lite) de [DB-IP.com](https://db-ip.com), licencia CC BY 4.0. Solo conserva los rangos de Perú y el departamento. La búsqueda es local: la IP no sale del servidor ni se guarda. El departamento es aproximado (una conexión móvil suele aparecer como Lima). Lima se parte en «Lima Metropolitana» (Lima Province y la ciudad) y «Lima provincias» (Lima region); Callao va aparte.
+- **Modelo multimodal:** Qwen3-VL 4B Instruct, licencia Apache 2.0, que permite el uso comercial. Corre en [Ollama](https://github.com/ollama/ollama) (licencia MIT) y el proxy es [Caddy](https://github.com/caddyserver/caddy) (Apache 2.0). Ninguno se distribuye con el repo: los descarga el servidor de inferencia.
+- **Imágenes y QR:** [Pillow](https://github.com/python-pillow/Pillow) (licencia MIT-CMU) valida y reduce las imágenes, y [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0) lee los QR. Las dos se instalan desde `requirements.txt`, sin paquetes del sistema.
 
 ## Requisitos previos
 
@@ -116,11 +130,40 @@ Los comandos de este README están escritos para bash. En Windows funcionan en G
    curl http://localhost:8000/ready/
    ```
 
+4. Crea los roles, carga la versión inicial de las reglas y una cuenta de la consola. El último comando pide la clave dos veces y muestra una sola vez el enlace para la app del autenticador y los códigos de recuperación.
+
+   ```bash
+   docker compose exec web python manage.py crear_roles
+   docker compose exec web python manage.py cargar_reglas
+   docker compose exec web python manage.py crear_cuenta_interna <usuario> --rol administrador
+   ```
+
+5. Opcional, para que las capturas se lean con el modelo: levanta el servidor de inferencia (siguiente sección) y define `ALERTA_MODELO_*` en `.env`. Sin él, la plataforma funciona completa y las capturas se analizan por su QR y sus enlaces.
+
 La primera vez que se crea el volumen `pgdata`, `scripts/init_postgres.sql` crea el rol `alerta` sin superusuario, igual que el de producción. Si tu volumen es anterior a ese script, el rol sigue siendo superusuario. Para recrearlo, borrando los datos locales:
 
 ```bash
 docker compose down -v
 docker compose up -d db
+```
+
+## Servidor de inferencia
+
+Las instrucciones completas están en [infra/inferencia/README.md](infra/inferencia/README.md): requisitos de hardware, cómo levantarlo en la misma máquina del backend durante el desarrollo, cómo montarlo en otra máquina con GPU para el despliegue y cómo comprobar el proxy. En desarrollo, con Docker Desktop y una GPU NVIDIA:
+
+```bash
+cd infra/inferencia
+cp .env.example .env          # pega en TOKEN_INFERENCIA un valor de 32 caracteres o más
+docker compose --profile descarga run --rm descarga   # una vez: baja el modelo (3,3 GB)
+docker compose up -d          # Ollama en red interna, proxy en 127.0.0.1:8080 y precarga del modelo
+```
+
+En el `.env` del backend, con el mismo token:
+
+```bash
+ALERTA_MODELO_URL=http://host.docker.internal:8080   # o http://127.0.0.1:8080 si Django corre fuera de Docker
+ALERTA_MODELO_NOMBRE=qwen3-vl:4b-instruct
+ALERTA_MODELO_TOKEN=<el valor de TOKEN_INFERENCIA>
 ```
 
 ## Pruebas
@@ -154,6 +197,12 @@ pytest --cov
 | `APP_ENV` | Nombre del ambiente que devuelve `/health/` |
 | `LOG_LEVEL` | Nivel del logger raíz |
 | `DJANGO_HSTS_SECONDS` | Duración de HSTS en `prod` |
+| `ALERTA_DOMINIO_OFICIAL` | Único dominio oficial de la plataforma, que muestran las páginas legales y `security.txt` |
+| `SAFE_BROWSING_API_KEY`, `ABUSE_CH_AUTH_KEY`, `PHISHTANK_APP_KEY`, `VIRUSTOTAL_API_KEY`, `URLSCAN_API_KEY`, `ABUSEIPDB_API_KEY` | Claves de las fuentes externas. Sin una clave, esa fuente se omite |
+| `ALERTA_MODELO_URL` | Dirección del proxy del servidor de inferencia, sin ruta. Vacía, el modelo queda apagado |
+| `ALERTA_MODELO_NOMBRE` | Modelo que se pide al servidor de inferencia. Por defecto `qwen3-vl:4b-instruct` |
+| `ALERTA_MODELO_TOKEN` | Token que el proxy exige en `Authorization: Bearer`. Es el `TOKEN_INFERENCIA` del servidor |
+| `ALERTA_MODELO_SEGUNDOS` | Plazo de la respuesta del modelo. Por defecto 40, con tope de 45 |
 
 El código también lee `DB_CONN_MAX_AGE` (`config/settings/base.py`), `PORT` y `WEB_CONCURRENCY` (`scripts/entrypoint.sh`), que no están en la plantilla, y `RENDER_GIT_COMMIT`, que Render define en cada despliegue y `/health/` devuelve como commit.
 
@@ -210,20 +259,25 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 .
 ├── config/                 # settings por ambiente, urls, wsgi y Celery
 │   └── settings/           # base, dev, test y prod
-├── core/                   # salud (views.py), política de salida (net.py) y CSP (middleware.py)
-├── analisis/               # analizador de enlaces con normalización, heurísticas, redirecciones y edad
-├── catalogo/               # sin implementar
-├── curacion/               # sin implementar
+├── core/                   # capa de entrada, salud, auditoría, enmascarado, política de salida (net.py)
+├── analisis/               # orquestador y analizadores de enlaces, imágenes, QR y texto
+├── catalogo/               # marcas peruanas y dominios oficiales
+├── curacion/               # cola de reportes, campañas, invalidación, panel y retención
 ├── inteligencia/           # interfaz común y un archivo por fuente externa
-├── motor/                  # motor de riesgo y motor de explicación
+├── motor/                  # motor de riesgo con versiones, explicación y reputación propia
+├── infra/inferencia/       # servidor de inferencia: Ollama y proxy Caddy
 ├── tests/                  # pruebas de pytest
 ├── docs/
 │   ├── requisitos.md       # qué hace la plataforma, con todos sus valores
 │   ├── seguridad.md        # riesgos, controles y pruebas obligatorias
+│   ├── pruebas-seguridad.md  # cada caso de seguridad con su test (tarea 57)
 │   ├── plan.md             # tareas numeradas en orden de implementación
 │   ├── decisiones.md       # decisiones del equipo y pendientes
 │   └── incidentes.md       # respuesta a incidentes y restauración de la base
 ├── scripts/
+│   ├── accesibilidad/      # revisión con axe-core del job de accesibilidad
+│   ├── generar_iconos_pwa.py       # regenera los íconos de la app instalable
+│   ├── generar_ip_departamento.py  # regenera core/datos/ip_departamento_pe.csv.gz
 │   ├── entrypoint.sh       # migraciones y Gunicorn al arrancar en Render
 │   ├── init_postgres.sql   # rol de la app sin superusuario (local y CI)
 │   └── smoke.sh            # smoke test posterior a cada despliegue

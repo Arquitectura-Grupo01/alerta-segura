@@ -8,3 +8,6 @@ psycopg[binary]~=3.3
 celery[redis]~=5.7
 httpx~=0.29
 django-otp~=1.7.5
+# Capturas y QR (tareas 42 y 43): validar y reducir imágenes, y leer códigos QR.
+Pillow~=13.0
+zxing-cpp~=3.2
