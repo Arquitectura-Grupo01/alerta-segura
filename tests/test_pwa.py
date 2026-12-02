@@ -2,6 +2,7 @@
 import json
 import re
 import struct
+import time
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -82,11 +83,30 @@ def test_un_enlace_compartido_llena_el_campo_sin_analizar(client):
     ("url=https://ejemplo.pe/a&text=hola", "https://ejemplo.pe/a"),
     ("title=Oferta&text=entra%20a%20www.ejemplo.pe%2Fb.", "www.ejemplo.pe/b"),
     ("title=mira%20https://ejemplo.pe/c", "https://ejemplo.pe/c"),
+    ("text=Entra%20a%20ejemplo.com.", "ejemplo.com"),
+    ("text=(sub.ejemplo.com.pe%2Fruta)!!", "sub.ejemplo.com.pe/ruta"),
 ])
 def test_el_enlace_compartido_se_busca_en_url_texto_y_titulo(client, consulta, esperado):
     html = client.get(f"/?{consulta}").content.decode()
     assert f'value="{esperado}"' in html
     assert Analisis.objects.count() == 0
+
+
+@pytest.mark.parametrize("hostil", [
+    "a." * 10_000 + "!",
+    "http://a.pe/" + "!" * 19_980 + "x",
+    "a-" * 10_000 + ".!",
+    "a" * 19_999 + "!",
+])
+def test_un_texto_compartido_hostil_no_traba_el_inicio(hostil):
+    # El texto llega por GET sin rate limit: la búsqueda tiene que ser lineal. Antes,
+    # «a.a.a.…!» tardaba 14 s por parámetro y una URL podía pedir tres.
+    from core.views import _PATRON_ENLACE, _PUNTUACION_FINAL
+    inicio = time.perf_counter()
+    encontrado = _PATRON_ENLACE.search(hostil)
+    if encontrado:
+        encontrado.group(0).rstrip(_PUNTUACION_FINAL)
+    assert time.perf_counter() - inicio < 0.5
 
 
 def test_sin_enlace_compartido_el_campo_queda_vacio(client):

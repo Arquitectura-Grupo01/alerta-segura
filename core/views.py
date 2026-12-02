@@ -46,14 +46,20 @@ def ready(request):
 
 
 # Lo mismo que busca static/js/inicio.js al pegar un mensaje: enlace con esquema o www,
-# dominio con extensión o IPv4.
+# dominio con extensión o IPv4. El texto lo manda cualquiera por GET, así que el patrón
+# tiene que correr en tiempo lineal: un dominio solo empieza al inicio de una palabra
+# (si no, la búsqueda repasaría «a.a.a.a…» desde cada letra), sus etiquetas no se
+# devuelven una vez leídas (`++`, Python 3.11 o más) y un punto solo cierra una etiqueta
+# si sigue otra, para que «ejemplo.com.» al final de una oración se reconozca igual.
 _PATRON_ENLACE = re.compile(
     r"""(?:https?://|www\.)[^\s<>"'«»]+"""
-    r"""|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}(?::\d{2,5})?(?:[/?#][^\s<>"'«»]*)?"""
+    r"""|(?<![a-z0-9.-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.(?=[a-z0-9]))++[a-z]{2,24}"""
+    r"""(?::\d{2,5})?(?:[/?#][^\s<>"'«»]*)?"""
     r"""|\b\d{1,3}(?:\.\d{1,3}){3}(?::\d{2,5})?(?:[/?#][^\s<>"'«»]*)?""",
     re.IGNORECASE,
 )
-_PUNTUACION_FINAL = re.compile(r"""[.,;:!?)\]}»"']+$""")
+# Con rstrip y no con una expresión `[...]+$`, que con muchos «!» seguidos es cuadrática.
+_PUNTUACION_FINAL = """.,;:!?)]}»"'"""
 _LARGO_MAXIMO_COMPARTIDO = 2048
 
 
@@ -66,7 +72,7 @@ def _enlace_compartido(request) -> str:
         texto = request.GET.get(nombre, "")[:20000]
         encontrado = _PATRON_ENLACE.search(texto.strip())
         if encontrado:
-            limpio = _PUNTUACION_FINAL.sub("", encontrado.group(0))
+            limpio = encontrado.group(0).rstrip(_PUNTUACION_FINAL)
             return limpio[:_LARGO_MAXIMO_COMPARTIDO]
     return ""
 
