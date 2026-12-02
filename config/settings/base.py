@@ -157,6 +157,10 @@ WHITENOISE_ALLOW_ALL_ORIGINS = False
 # y un texto enmascarable 20 000). Django lo rechaza con 400 al leer el cuerpo. Los archivos
 # de más de 5 MB los corta core.middleware.LimiteDeTamanoMiddleware.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 128 * 1024
+# Una imagen subida se queda en memoria y nunca se escribe en un archivo temporal: el
+# cuerpo ya no pasa de 5 MB más un margen (core.middleware). Así no queda nada que borrar
+# en disco si el análisis falla (AGENTS.md: las capturas no se guardan).
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024 + 64 * 1024
 
 # Cuántos proxies confiables hay delante de la app, para sacar la IP del cliente de
 # X-Forwarded-For (core/entrada.py). 0 ignora la cabecera: en dev y en test cualquiera
@@ -178,6 +182,14 @@ PHISHTANK_APP_KEY = env("PHISHTANK_APP_KEY", default="")
 VIRUSTOTAL_API_KEY = env("VIRUSTOTAL_API_KEY", default="")
 URLSCAN_API_KEY = env("URLSCAN_API_KEY", default="")
 ABUSEIPDB_API_KEY = env("ABUSEIPDB_API_KEY", default="")
+
+# Modelo de lenguaje local para revisar imágenes (tarea 51). Vacío = apagado, como pide
+# AGENTS.md. Es la dirección de Ollama en la máquina o en la red privada del equipo; la
+# usa solo core.net.pedir_modelo. El token es opcional, para un proxy que autentica.
+ALERTA_MODELO_URL = env("ALERTA_MODELO_URL", default="")
+ALERTA_MODELO_NOMBRE = env("ALERTA_MODELO_NOMBRE", default="qwen3-vl:4b-instruct")
+ALERTA_MODELO_TOKEN = env("ALERTA_MODELO_TOKEN", default="")
+ALERTA_MODELO_SEGUNDOS = env.int("ALERTA_MODELO_SEGUNDOS", default=60)
 
 LOGGING = {
     "version": 1,
