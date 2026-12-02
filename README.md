@@ -49,7 +49,7 @@ Datos y seguridad:
 - `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
 - `docs/pruebas-seguridad.md` cruza cada caso de `docs/seguridad.md` con su test (OWASP WSTG y ASVS).
 
-Hay 3422 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `core`, `motor` e `inteligencia`. `tests/test_engano.py` reúne las entradas hechas para engañar al motor: estafas con enlace limpio, evasión de las reglas de texto, homógrafos y prompt injection.
+Hay 3423 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `core`, `motor` e `inteligencia`. `tests/test_engano.py` reúne las entradas hechas para engañar al motor: estafas con enlace limpio, evasión de las reglas de texto, homógrafos y prompt injection.
 
 ### Pendiente
 

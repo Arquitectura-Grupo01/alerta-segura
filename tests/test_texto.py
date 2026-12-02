@@ -347,10 +347,14 @@ def test_la_urgencia_sola_no_es_una_senal(texto):
 
 
 @pytest.mark.parametrize("texto", [
-    "Interbank: detectamos un consumo no reconocido. Confirme su clave y token en "
-    "https://interbank-seguro-pe.net/clave en los próximos 30 minutos.",
-    "Felicidades, usted fue seleccionado para el Bono Familiar de S/ 760. Cobre hoy "
-    "ingresando su DNI en https://bn-bono-familiar-pe.com/cobro antes de que venza.",
+    (
+        "Interbank: detectamos un consumo no reconocido. Confirme su clave y token en "
+        "https://interbank-seguro-pe.net/clave en los próximos 30 minutos."
+    ),
+    (
+        "Felicidades, usted fue seleccionado para el Bono Familiar de S/ 760. Cobre hoy "
+        "ingresando su DNI en https://bn-bono-familiar-pe.com/cobro antes de que venza."
+    ),
 ])
 def test_un_plazo_junto_a_un_pedido_de_datos_es_urgencia_con_credenciales(texto):
     resultado = analizar_texto(texto, MARCAS)
@@ -540,8 +544,10 @@ def test_no_es_suplantacion_con_pedido_sin_las_tres_cosas(texto):
 
 
 @pytest.mark.parametrize("texto", [
-    "Mamá, se me malogró el celular, este es mi nuevo número. Necesito que me yapees 200 "
-    "soles urgente, después te explico.",
+    (
+        "Mamá, se me malogró el celular, este es mi nuevo número. Necesito que me yapees 200 "
+        "soles urgente, después te explico."
+    ),
     "Hola tía, soy Carlos. ¿Me depositas 300 soles hoy mismo? Es urgente.",
 ])
 def test_el_pedido_de_dinero_dicho_a_una_persona_cuenta_como_pago(texto):

@@ -14,7 +14,6 @@ import pytest
 from django.urls import reverse
 from test_acceso import red_simulada
 from test_imagen import qr_png
-from test_relevancia import ia  # noqa: F401 (fixture)
 
 from analisis import orquestador
 from analisis.models import Analisis
@@ -217,7 +216,7 @@ def test_una_pagina_limpia_que_pide_la_clave_con_el_nombre_del_banco_es_peligros
 # --- Imágenes -----------------------------------------------------------------------------
 
 
-def test_el_modelo_no_puede_descartar_un_qr_que_lleva_a_una_imitacion(client, ia):  # noqa: F811
+def test_el_modelo_no_puede_descartar_un_qr_que_lleva_a_una_imitacion(client, ia):
     # El modelo dice «foto sin relación» y «riesgo bajo», como si una orden escondida en la
     # imagen lo hubiera convencido. El QR se lee igual y su enlace decide.
     ia.imagen(tipo="foto_sin_texto", riesgo="bajo")

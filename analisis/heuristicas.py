@@ -379,6 +379,8 @@ def esqueleto(dominio: str) -> str:
             try:
                 etiqueta = etiqueta.encode("ascii").decode("idna")
             except UnicodeError:
+                # Un punycode inválido no lo muestra ningún navegador como letras: queda
+                # tal cual y no se parece a ninguna marca.
                 pass
         etiquetas.append(etiqueta)
     texto = unicodedata.normalize("NFKC", ".".join(etiquetas)).lower()

@@ -18,7 +18,6 @@ from analisis import modelo
 from analisis.models import Analisis
 from analisis.orquestador import Ocupado
 from catalogo.models import DominioOficial, Marca
-from core.net import ModeloNoDisponible
 from motor.estado import Estado
 from motor.riesgo import Nivel
 
@@ -47,53 +46,6 @@ def catalogo(db):
         marca=marca, dominio="viabcp.com", estado=DominioOficial.Estado.APROBADO
     )
     return marca
-
-
-@pytest.fixture
-def ia(settings, monkeypatch):
-    """El modelo local activo. Sus métodos encolan una respuesta o un error; `pedidos` guarda
-    lo que la app le mandó."""
-    settings.ALERTA_MODELO_URL = "http://127.0.0.1:11434"
-    cola: list = []
-    pedidos: list = []
-
-    def falso(pedido, segundos):
-        pedidos.append(pedido)
-        siguiente = cola.pop(0)
-        if isinstance(siguiente, Exception):
-            raise siguiente
-        return siguiente
-
-    monkeypatch.setattr(modelo, "pedir_modelo", falso)
-
-    class Modelo:
-        def __init__(self):
-            self.pedidos = pedidos
-
-        def imagen(self, transcripcion="", tipo="mensaje_o_chat", riesgo="bajo",
-                   indicadores=(), marcas=()):
-            self.crudo({
-                "transcripcion": transcripcion,
-                "tipo_de_imagen": tipo,
-                "indicadores": [{"codigo": c, "evidencia": e} for c, e in indicadores],
-                "marcas": list(marcas),
-                "riesgo": riesgo,
-            })
-
-        def texto(self, riesgo="bajo", indicadores=()):
-            self.crudo({
-                "indicadores": [{"codigo": c, "evidencia": e} for c, e in indicadores],
-                "riesgo": riesgo,
-            })
-
-        def crudo(self, datos):
-            contenido = datos if isinstance(datos, str) else json.dumps(datos, ensure_ascii=False)
-            cola.append({"message": {"content": contenido}})
-
-        def error(self, motivo):
-            cola.append(ModeloNoDisponible(motivo))
-
-    return Modelo()
 
 
 @pytest.fixture
