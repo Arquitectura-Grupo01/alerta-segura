@@ -148,8 +148,9 @@ def por_dia(consulta, filtros: Filtros) -> list[dict]:
 def top_dominios(consulta, nivel_minimo: int | None = None) -> list[dict]:
     if nivel_minimo is not None:
         consulta = consulta.filter(nivel__gte=nivel_minimo)
+    # Una captura o un texto sin enlaces no tiene web: no va en el ranking de webs.
     return list(
-        consulta.values("dominio")
+        consulta.exclude(dominio="").values("dominio")
         .annotate(cantidad=Count("id"), nivel=Max("nivel"))
         .order_by("-cantidad", "dominio")[:TOP]
     )

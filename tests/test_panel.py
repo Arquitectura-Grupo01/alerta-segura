@@ -401,3 +401,11 @@ def test_sin_filtros_el_formulario_muestra_los_ultimos_30_dias(analista):
     html = panel(analista).content.decode()
     assert f'value="{filtros.desde:%Y-%m-%d}"' in html
     assert f'value="{filtros.hasta:%Y-%m-%d}"' in html
+
+
+@pytest.mark.django_db
+def test_las_capturas_sin_web_no_entran_al_ranking_de_webs():
+    analisis("", Nivel.PELIGROSO, tipo_entrada=Analisis.Tipo.CAPTURA)
+    analisis("falsa.example", Nivel.PELIGROSO)
+    filas = estadisticas.top_dominios(Analisis.objects.all(), Nivel.PELIGROSO)
+    assert [fila["dominio"] for fila in filas] == ["falsa.example"]
