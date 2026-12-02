@@ -1,16 +1,22 @@
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils.html import format_html
 
 from core.models import InvalidacionDominio
 from core.sondeo import posible_sondeo
 from motor.models import Reputacion
 
-from . import estadisticas, panel, servicios
-from .formularios import FormularioDecision, FormularioInvalidacion
-from .models import ReporteDesacuerdo, SolicitudRevision
+from . import campanas, estadisticas, panel, servicios
+from .formularios import (
+    FormularioDecision,
+    FormularioFusion,
+    FormularioInvalidacion,
+    FormularioSeparacion,
+)
+from .models import Campana, ReporteDesacuerdo, SolicitudRevision
 
 CAMPOS_RESOLUCION = ("decision", "justificacion", "resuelto_por", "resuelto_en")
 
@@ -119,6 +125,100 @@ class SolicitudRevisionAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(Campana)
+class CampanaAdmin(admin.ModelAdmin):
+    """Campañas de estafa agrupadas por similitud (tarea 47).
+
+    La lista muestra el estado, que se calcula al leer. Los formularios estándar quedan
+    cerrados: el analista solo fusiona y separa, con justificación y auditoría.
+    """
+
+    list_display = ("nombre", "estado_texto", "volumen", "marca", "dominios_texto",
+                    "primera_observacion", "ultima_observacion", "acciones")
+    search_fields = ("nombre", "marca")
+    readonly_fields = ("nombre", "marca", "dominios", "primera_observacion",
+                       "ultima_observacion", "volumen", "huella", "patron_ruta", "fusionada_en")
+    actions = None
+
+    @admin.display(description="estado")
+    def estado_texto(self, campana):
+        return campana.estado.label
+
+    @admin.display(description="dominios")
+    def dominios_texto(self, campana):
+        return ", ".join(campana.dominios[:5]) + (" y más" if len(campana.dominios) > 5 else "")
+
+    @admin.display(description="acciones")
+    def acciones(self, campana):
+        if campana.fusionada_en_id:
+            return ""
+        return format_html(
+            '<a href="{}">Fusionar</a> <a href="{}">Separar</a>',
+            reverse("admin:curacion_campana_fusionar", args=[campana.pk]),
+            reverse("admin:curacion_campana_separar", args=[campana.pk]),
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_urls(self):
+        envolver = self.admin_site.admin_view
+        return [
+            path("<int:pk>/fusionar/", envolver(self.fusionar_view),
+                 name="curacion_campana_fusionar"),
+            path("<int:pk>/separar/", envolver(self.separar_view),
+                 name="curacion_campana_separar"),
+            *super().get_urls(),
+        ]
+
+    def _accion(self, request, pk, formulario_clase, titulo, ejecutar):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        campana = get_object_or_404(Campana, pk=pk, fusionada_en__isnull=True)
+        formulario = formulario_clase(request.POST or None, campana=campana)
+        if request.method == "POST":
+            if not request.user.has_perm(campanas.PERMISO):
+                raise PermissionDenied
+            if formulario.is_valid():
+                try:
+                    ejecutar(campana, request.user, formulario.cleaned_data)
+                except ValidationError as error:
+                    formulario.add_error(None, error)
+                else:
+                    messages.success(request, "Listo. La decisión quedó auditada.")
+                    return redirect("admin:curacion_campana_changelist")
+        contexto = {
+            **self.admin_site.each_context(request),
+            "title": f"{titulo} {campana}",
+            "opts": self.model._meta,
+            "campana": campana,
+            "formulario": formulario,
+        }
+        return TemplateResponse(request, "admin/curacion/campana_accion.html", contexto)
+
+    def fusionar_view(self, request, pk):
+        def ejecutar(campana, usuario, datos):
+            campanas.fusionar(
+                origen=campana, destino=datos["destino"],
+                justificacion=datos["justificacion"], usuario=usuario,
+            )
+        return self._accion(request, pk, FormularioFusion, "Fusionar", ejecutar)
+
+    def separar_view(self, request, pk):
+        def ejecutar(campana, usuario, datos):
+            campanas.separar(
+                campana=campana, analisis_ids=[a.pk for a in datos["envios"]],
+                justificacion=datos["justificacion"], usuario=usuario,
+            )
+        return self._accion(request, pk, FormularioSeparacion, "Separar", ejecutar)
+
+
 @admin.register(InvalidacionDominio)
 class InvalidacionDominioAdmin(admin.ModelAdmin):
     """Invalidación manual de resultados (tarea 38).
@@ -202,6 +302,17 @@ def _acceso_cola(request):
     }
 
 
+def _acceso_campanas(request):
+    if not request.user.has_perm("curacion.view_campana"):
+        return None
+    return {
+        "titulo": "Campañas",
+        "cifra": Campana.objects.activas().count(),
+        "descripcion": "Campañas activas. Se fusionan o se separan con justificación.",
+        "url": reverse("admin:curacion_campana_changelist"),
+    }
+
+
 def _acceso_invalidar(request):
     if not request.user.has_perm("core.change_invalidaciondominio"):
         return None
@@ -215,4 +326,5 @@ def _acceso_invalidar(request):
 
 admin.site.agregar_acceso(_acceso_panel, orden=10)
 admin.site.agregar_acceso(_acceso_cola, orden=20)
+admin.site.agregar_acceso(_acceso_campanas, orden=30)
 admin.site.agregar_acceso(_acceso_invalidar, orden=40)
