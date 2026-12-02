@@ -4,12 +4,17 @@ Los textos viven aquí, junto a los del enlace, para medir su legibilidad con el
 Recibe solo códigos y cantidades: nunca el texto ni la imagen. Lo que dijo el modelo
 local se cuenta con frases propias por cada código, como una sospecha y no como una
 prueba. Solo las reglas y las fuentes confirman.
+
+Sin nivel (`motor.estado`) la explicación es corta: una etiqueta neutra, un titular, uno o
+dos motivos y una acción útil, sin porcentajes ni cálculo. Con nivel tiene de 3 a 5
+motivos, como la de un enlace.
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from motor.estado import Estado
 from motor.explicacion import MAXIMO_MOTIVOS, MINIMO_MOTIVOS, MOTIVOS_REGLA
 from motor.modalidades import POR_CLAVE
 from motor.riesgo import Nivel, Veredicto
@@ -78,6 +83,25 @@ ESTADO_DEL_MODELO = MappingProxyType({
     "fallo": "No respondió",
     "respuesta_invalida": "Respondió fuera del formato y se descartó",
 })
+ESTADO_DEL_MODELO_TEXTO = MappingProxyType({
+    **ESTADO_DEL_MODELO,
+    "ok": "Revisó el mensaje",
+    "ocupado": "Estaba ocupado con otro pedido",
+})
+# Qué muestra la imagen, según el modelo (`analisis.modelo.TIPOS_DE_IMAGEN`).
+TIPO_DE_IMAGEN = MappingProxyType({
+    "mensaje_o_chat": "Un mensaje o un chat",
+    "pagina_o_app": "Una página web o una app",
+    "correo": "Un correo",
+    "comprobante": "Un comprobante de pago",
+    "codigo_qr": "Un código QR",
+    "anuncio": "Un anuncio",
+    "documento": "Un documento",
+    "foto_sin_texto": "Una foto sin texto que leer",
+    "meme_o_decorativa": "Un meme o una imagen de adorno",
+    "ilegible": "No se puede leer",
+})
+TIPOS_SIN_RELACION = frozenset({"foto_sin_texto", "meme_o_decorativa"})
 
 TITULAR = MappingProxyType({
     Nivel.SEGURO: "No encontramos señales de estafa en {contenido}.",
@@ -89,6 +113,88 @@ TITULAR_SIN_HALLAZGOS = "No podemos confirmar que sea seguro."
 TITULAR_SIN_LECTURA = "No pudimos leer la imagen."
 TITULAR_PAGO = "Es un código QR para pagar. Revisa a quién le pagas."
 TITULAR_QR_TEXTO = "El código QR no lleva a una web. Solo trae un texto."
+# Titulares que cuentan lo que se encontró, cuando la evidencia lo sostiene.
+TITULAR_DATOS_CON_PRISA = (
+    "{El_mensaje} te pide tus datos y que actúes rápido. Las estafas suelen hacer eso."
+)
+TITULAR_PAGO_CON_PRISA = (
+    "{El_mensaje} te pide un pago y que actúes rápido. Las estafas suelen hacer eso."
+)
+TITULAR_FORMULARIO = (
+    "La captura parece mostrar un formulario que pide tus claves con el logo o el nombre de "
+    "una entidad."
+)
+TITULAR_QR_IMITA = "El código QR lleva a una página que parece imitar a {marca}."
+TITULAR_QR_RIESGO = "El código QR lleva a una página con señales de estafa."
+TITULAR_SOSPECHA = "Nuestra revisión automática ve posibles señales de estafa en {contenido}."
+TITULAR_VISUAL = "La imagen tiene elementos que usan las estafas, pero no pudimos leer su texto."
+EL_MENSAJE = MappingProxyType({
+    CAPTURA: "El mensaje de la captura", QR: "El mensaje", TEXTO: "El mensaje",
+})
+
+# Sin nivel: lo que se pudo analizar y qué hacer.
+ETIQUETA_SIN_HALLAZGOS = "Sin hallazgos"
+TITULAR_IRRELEVANTE = (
+    "Esta imagen no contiene elementos relevantes para realizar un análisis de posibles "
+    "fraudes."
+)
+MOTIVO_IRRELEVANTE = (
+    "No vimos un mensaje, un enlace ni un código QR. Parece una foto, un meme o un adorno."
+)
+ACCION_IRRELEVANTE = "Si te llegó con un mensaje o un enlace, pégalo aquí y lo vemos."
+TITULAR_MENSAJE_SIN_HALLAZGOS = (
+    "No se identificaron elementos relacionados con posibles fraudes en {este}."
+)
+ESTE = MappingProxyType({CAPTURA: "esta captura", QR: "este código", TEXTO: "este mensaje"})
+ACLARACION_SIN_HALLAZGOS = "Esto no garantiza que sea confiable."
+# Solo se usan sin ninguna categoría de las reglas: ni urgencia ni amenaza.
+MOTIVO_MENSAJE_SIN_HALLAZGOS = (
+    "No pide claves ni dinero. No te apura ni te amenaza. No trae enlaces."
+)
+MOTIVO_CAPTURA_SIN_HALLAZGOS = (
+    "Leímos su texto. No pide claves ni dinero. No te apura ni te amenaza."
+)
+MOTIVO_MODELO_TAMPOCO = "La lectura automática no vio nada raro."
+ACCION_SIN_HALLAZGOS = "Si luego te piden datos o dinero, revísalo de nuevo antes de responder."
+TITULAR_ILEGIBLE = "No pudimos leer la imagen con claridad."
+MOTIVO_ILEGIBLE = "Se ve borrosa, oscura, cortada o muy chica."
+MOTIVO_QR_ILEGIBLE = "Se ve un enlace o un código QR, pero no lo pudimos leer."
+MOTIVO_TEXTO_ILEGIBLE = "No alcanzamos a leer su texto."
+ACCION_ILEGIBLE = "Sube una captura más nítida y completa."
+TITULAR_SIN_MODELO = "No pudimos revisar la imagen esta vez."
+MOTIVO_SIN_MODELO = MappingProxyType({
+    "apagado": "Nuestro lector de imágenes no está activo, y la imagen no trae un código QR.",
+    "ocupado": "Nuestro lector de imágenes estaba ocupado, y la imagen no trae un código QR.",
+})
+MOTIVO_SIN_MODELO_FALLA = (
+    "Nuestro lector de imágenes no respondió bien, y la imagen no trae un código QR."
+)
+ACCION_REINTENTAR = "Inténtalo de nuevo en unos minutos."
+# Cuando el contenido no tiene nivel porque su enlace no se pudo abrir.
+EL_ENLACE = MappingProxyType({
+    CAPTURA: "el enlace de la imagen", QR: "el código QR", TEXTO: "el enlace del mensaje",
+})
+TITULAR_ENLACE_SIN_NIVEL = MappingProxyType({
+    Estado.NO_ENCONTRADO: "{El_enlace} lleva a una web que no existe.",
+    Estado.NO_DISPONIBLE: "{El_enlace} lleva a una página que ya no está disponible.",
+    Estado.INACCESIBLE: "No pudimos abrir la web a la que lleva {el_enlace}.",
+    Estado.INSUFICIENTE: "{El_enlace} lleva a un contenido que no podemos revisar.",
+})
+MOTIVO_ESTADO_ENLACE = MappingProxyType({
+    Estado.NO_ENCONTRADO: "Ese nombre de web no está registrado o ya lo dieron de baja.",
+    Estado.NO_DISPONIBLE: "La web existe, pero esa página no está o la retiraron.",
+    Estado.INACCESIBLE: "La web no respondió o no nos dejó entrar.",
+    Estado.INSUFICIENTE: "Es un grupo o un archivo que publicó otra persona.",
+})
+MOTIVO_SIN_OTRAS_SENALES = "No vimos otras señales de estafa en {contenido}."
+ACCION_ENLACE_SIN_NIVEL = "Si te pide datos o un pago, confirma antes por el canal oficial."
+# Un enlace sin nivel dentro de un contenido que sí lo tiene.
+MOTIVO_ENLACE_SIN_NIVEL = MappingProxyType({
+    Estado.NO_ENCONTRADO: "La web {dominio} no existe.",
+    Estado.NO_DISPONIBLE: "La página de {dominio} ya no está disponible.",
+    Estado.INACCESIBLE: "No pudimos abrir {dominio}.",
+    Estado.INSUFICIENTE: "No podemos revisar lo que hay en {dominio}.",
+})
 
 MOTIVO_ENLACE = "El enlace {dominio} salió «{nivel}» en nuestro análisis."
 MOTIVO_ENLACE_LIMPIO = "El enlace {dominio} no tiene señales de estafa."
@@ -100,7 +206,12 @@ MOTIVO_SIN_FRASES = "No encontramos frases que suelan usar las estafas."
 MOTIVO_SIN_ENLACES = "No trae enlaces que podamos revisar, así que no podemos decir que sea seguro."
 MOTIVO_SIN_TEXTO = "No encontramos texto legible en la imagen."
 MOTIVO_MODELO_NO_LEYO = "No pudimos leer el texto de la imagen esta vez."
-MOTIVO_MODELO_SOSPECHA = "La revisión automática de la imagen también ve señales de estafa."
+# Por tipo: False para una imagen, True para un mensaje pegado.
+MOTIVO_MODELO_SOSPECHA = MappingProxyType({
+    False: "La revisión automática de la imagen también ve señales de estafa.",
+    True: "La revisión automática del mensaje también ve señales de estafa.",
+})
+MOTIVO_SOSPECHAS = "La revisión automática sospecha que {sospechas}. No es una prueba."
 MOTIVO_COMPROBANTE = "Una captura de un pago no prueba que el dinero llegó."
 MOTIVO_PAGO = "Un código QR de pago puede estar pegado encima del verdadero."
 MOTIVO_QR_TEXTO = "No lo revisamos porque no es un enlace ni un pago."
@@ -146,7 +257,12 @@ ACLARACION_SEGURO = "Es una orientación, no una garantía."
 @dataclass(frozen=True)
 class EnlaceVisto:
     dominio: str
-    nivel: Nivel
+    # None si el análisis del enlace no da nivel, como un dominio que no existe.
+    nivel: Nivel | None
+    # Código de `motor.estado.Estado`.
+    estado: str = Estado.COMPLETO.value
+    # La marca que imita, si imita a una del catálogo.
+    marca: str = ""
 
 
 @dataclass(frozen=True)
@@ -158,7 +274,8 @@ class Contenido:
     categorias: tuple[str, ...] = ()
     patrones: tuple[str, ...] = ()
     marcas: tuple[str, ...] = ()
-    # 60 si nombra una marca sin su web oficial, 0 si la trae, None si no nombra ninguna.
+    # 60 si nombra una marca sin su web oficial, 0 si la trae, None si no nombra ninguna o
+    # si solo la nombra de pasada.
     marca: int | None = None
     constancia_de_pago: bool = False
     telefonos: int = 0
@@ -166,10 +283,12 @@ class Contenido:
     enlaces_sin_analizar: int = 0
     # Tipo de cada QR leído: enlace, pago o texto.
     qr: tuple[str, ...] = ()
-    # Estado del modelo local ("ok", "apagado", ...) o vacío en un texto pegado.
+    # Estado del modelo local ("ok", "apagado", ...) o vacío si no se le consultó.
     modelo: str = ""
     indicadores: tuple[str, ...] = ()
     riesgo_modelo: str = ""
+    # Qué muestra la imagen según el modelo, o vacío.
+    tipo_imagen: str = ""
 
 
 @dataclass(frozen=True)
@@ -191,9 +310,17 @@ class ExplicacionContenido:
 
 
 def explicar_contenido(
-    nivel: Nivel, contenido: Contenido, propio: Veredicto | None
+    nivel: Nivel | None,
+    contenido: Contenido,
+    propio: Veredicto | None,
+    estado: Estado | str = Estado.COMPLETO,
 ) -> ExplicacionContenido:
-    """Arma la explicación. `propio` es el veredicto del texto, sin sus enlaces."""
+    """Arma la explicación. `propio` es el veredicto del texto, sin sus enlaces.
+
+    `nivel` None: el análisis no da nivel y `estado` dice por qué.
+    """
+    if nivel is None:
+        return _sin_nivel(contenido, Estado(estado))
     motivos = _motivos(nivel, contenido, propio)
     return ExplicacionContenido(
         titular=_titular(nivel, contenido, propio),
@@ -209,22 +336,128 @@ def explicar_contenido(
     )
 
 
+def _sin_nivel(contenido: Contenido, estado: Estado) -> ExplicacionContenido:
+    """Explicación corta de un contenido sin nivel: qué pasó y qué puede hacer la persona."""
+    tipo = contenido.tipo
+    etiqueta = None
+    aclaracion = None
+    if estado is Estado.IRRELEVANTE and tipo == CAPTURA and not _captura_con_texto(contenido):
+        titular, motivos, acciones = (
+            TITULAR_IRRELEVANTE, [MOTIVO_IRRELEVANTE], [ACCION_IRRELEVANTE]
+        )
+    elif estado is Estado.IRRELEVANTE:
+        etiqueta = ETIQUETA_SIN_HALLAZGOS
+        aclaracion = ACLARACION_SIN_HALLAZGOS
+        titular = TITULAR_MENSAJE_SIN_HALLAZGOS.format(este=ESTE.get(tipo, "este mensaje"))
+        motivos = [
+            MOTIVO_CAPTURA_SIN_HALLAZGOS if tipo == CAPTURA else MOTIVO_MENSAJE_SIN_HALLAZGOS
+        ]
+        if tipo == TEXTO and contenido.modelo == "ok":
+            motivos.append(MOTIVO_MODELO_TAMPOCO)
+        acciones = [ACCION_SIN_HALLAZGOS]
+    elif estado is Estado.INSUFICIENTE and not contenido.enlaces and contenido.modelo != "ok":
+        titular = TITULAR_SIN_MODELO
+        motivos = [MOTIVO_SIN_MODELO.get(contenido.modelo, MOTIVO_SIN_MODELO_FALLA)]
+        acciones = [ACCION_REINTENTAR, ACCION_PEGA_EL_TEXTO]
+    elif estado is Estado.INSUFICIENTE and not contenido.enlaces:
+        titular = TITULAR_ILEGIBLE
+        motivos = [_motivo_ilegible(contenido)]
+        acciones = [ACCION_ILEGIBLE, ACCION_PEGA_EL_TEXTO]
+    else:
+        # El contenido no tiene nivel porque su enlace no se pudo abrir ni revisar.
+        clave = estado if estado in TITULAR_ENLACE_SIN_NIVEL else Estado.INACCESIBLE
+        el_enlace = EL_ENLACE.get(tipo, "el enlace")
+        titular = TITULAR_ENLACE_SIN_NIVEL[clave].format(
+            El_enlace=el_enlace[0].upper() + el_enlace[1:], el_enlace=el_enlace
+        )
+        motivos = [
+            MOTIVO_ESTADO_ENLACE[clave],
+            MOTIVO_SIN_OTRAS_SENALES.format(contenido=EL_CONTENIDO.get(tipo, "el mensaje")),
+        ]
+        acciones = [ACCION_ENLACE_SIN_NIVEL]
+        if clave is Estado.INACCESIBLE:
+            acciones.append(ACCION_REINTENTAR)
+    return ExplicacionContenido(
+        titular=titular,
+        motivos=tuple(motivos),
+        acciones=tuple(acciones),
+        aclaracion=aclaracion,
+        detalle=_detalle(contenido),
+        etiqueta=etiqueta,
+    )
+
+
+def _captura_con_texto(contenido: Contenido) -> bool:
+    """Una captura de un chat o de una página, no una foto ni un adorno."""
+    if contenido.tipo_imagen in TIPOS_SIN_RELACION:
+        return False
+    return contenido.hay_texto or contenido.tipo_imagen in TIPO_DE_IMAGEN
+
+
+def _motivo_ilegible(contenido: Contenido) -> str:
+    if contenido.tipo_imagen == "ilegible":
+        return MOTIVO_ILEGIBLE
+    if contenido.tipo_imagen == "codigo_qr" or "enlace_o_qr_visible" in contenido.indicadores:
+        return MOTIVO_QR_ILEGIBLE
+    return MOTIVO_TEXTO_ILEGIBLE
+
+
+def _riesgosos(contenido: Contenido) -> list[EnlaceVisto]:
+    """Enlaces desde Ten cuidado, del más grave al más leve."""
+    return sorted(
+        (
+            enlace for enlace in contenido.enlaces
+            if enlace.nivel is not None and enlace.nivel >= Nivel.TEN_CUIDADO
+        ),
+        key=lambda enlace: -enlace.nivel,
+    )
+
+
+def _sospechas(contenido: Contenido) -> tuple[str, ...]:
+    """Lo que marcó el modelo y cuenta como sospecha. Un enlace visible no lo es."""
+    return tuple(
+        codigo for codigo in contenido.indicadores
+        if codigo in INDICADOR and codigo != "enlace_o_qr_visible"
+    )
+
+
 def _hallazgos(contenido: Contenido, propio: Veredicto | None) -> bool:
-    peligrosos = any(enlace.nivel >= Nivel.TEN_CUIDADO for enlace in contenido.enlaces)
     reglas = bool(propio and set(propio.reglas) - {"cobertura_baja"})
-    return bool(contenido.categorias or contenido.marca or peligrosos or reglas)
+    return bool(contenido.categorias or contenido.marca or _riesgosos(contenido) or reglas)
 
 
 def _titular(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> str:
+    nombre = EL_CONTENIDO.get(contenido.tipo, "el mensaje")
+    categorias = set(contenido.categorias)
+    con_prisa = bool(categorias & {"urgencia", "amenaza"})
+    sospechas = set(_sospechas(contenido))
+    riesgosos = _riesgosos(contenido)
     if "pago" in contenido.qr and not contenido.enlaces:
         return TITULAR_PAGO
     if contenido.qr == ("texto",) and not contenido.hay_texto:
         return TITULAR_QR_TEXTO
+    if contenido.tipo == QR and riesgosos and riesgosos[0].nivel >= Nivel.PELIGROSO:
+        if riesgosos[0].marca:
+            return TITULAR_QR_IMITA.format(marca=riesgosos[0].marca)
+        return TITULAR_QR_RIESGO
+    if (
+        contenido.tipo == CAPTURA
+        and "aspecto_de_web_oficial" in sospechas
+        and ("pide_claves_o_codigos" in sospechas or "credenciales" in categorias)
+        and ("logo_o_marca" in sospechas or contenido.marcas)
+    ):
+        # Lo visual es una sospecha del modelo: por eso «parece».
+        return TITULAR_FORMULARIO
+    el_mensaje = EL_MENSAJE.get(contenido.tipo, "El mensaje")
+    if con_prisa and "credenciales" in categorias:
+        return TITULAR_DATOS_CON_PRISA.format(El_mensaje=el_mensaje)
+    if con_prisa and "pago" in categorias:
+        return TITULAR_PAGO_CON_PRISA.format(El_mensaje=el_mensaje)
     if not contenido.hay_texto and not contenido.enlaces and contenido.tipo == CAPTURA:
-        return TITULAR_SIN_LECTURA
+        return TITULAR_VISUAL if sospechas else TITULAR_SIN_LECTURA
     if nivel == Nivel.TEN_CUIDADO and not _hallazgos(contenido, propio):
-        return TITULAR_SIN_HALLAZGOS
-    return TITULAR[nivel].format(contenido=EL_CONTENIDO.get(contenido.tipo, "el mensaje"))
+        return TITULAR_SOSPECHA.format(contenido=nombre) if sospechas else TITULAR_SIN_HALLAZGOS
+    return TITULAR[nivel].format(contenido=nombre)
 
 
 def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> list[str]:
@@ -233,11 +466,7 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
     for regla in ("credenciales_con_urgencia", "instrucciones_ocultas"):
         if regla in reglas:
             motivos.append(MOTIVOS_REGLA[regla])
-    riesgosos = sorted(
-        (enlace for enlace in contenido.enlaces if enlace.nivel >= Nivel.TEN_CUIDADO),
-        key=lambda enlace: -enlace.nivel,
-    )
-    for enlace in riesgosos[:2]:
+    for enlace in _riesgosos(contenido)[:2]:
         motivos.append(MOTIVO_ENLACE.format(dominio=enlace.dominio, nivel=enlace.nivel.texto))
     ya_contadas = {"credenciales", "pago", "urgencia", "amenaza"} if (
         "credenciales_con_urgencia" in reglas
@@ -255,8 +484,18 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
         motivos.append(MOTIVO_QR_TEXTO)
     if contenido.enlaces_sin_analizar:
         motivos.append(MOTIVO_SIN_ANALIZAR)
-    if contenido.modelo == "ok" and contenido.riesgo_modelo in ("alto", "medio") and motivos:
-        motivos.append(MOTIVO_MODELO_SOSPECHA)
+    for enlace in contenido.enlaces:
+        if enlace.nivel is None and Estado(enlace.estado) in MOTIVO_ENLACE_SIN_NIVEL:
+            motivos.append(
+                MOTIVO_ENLACE_SIN_NIVEL[Estado(enlace.estado)].format(dominio=enlace.dominio)
+            )
+    sospechas = _sospechas(contenido)
+    if sospechas:
+        motivos.append(MOTIVO_SOSPECHAS.format(
+            sospechas=_enumerar(tuple(INDICADOR[codigo].lower() for codigo in sospechas[:3]))
+        ))
+    elif contenido.modelo == "ok" and contenido.riesgo_modelo in ("alto", "medio") and motivos:
+        motivos.append(MOTIVO_MODELO_SOSPECHA[contenido.tipo == TEXTO])
     if contenido.tipo == CAPTURA and not contenido.hay_texto:
         motivos.append(MOTIVO_SIN_TEXTO if contenido.modelo == "ok" else MOTIVO_MODELO_NO_LEYO)
     if contenido.hay_texto and not contenido.categorias and not reglas_graves(reglas):
@@ -325,12 +564,25 @@ def _detalle(contenido: Contenido) -> tuple[tuple[str, str, str], ...]:
             ESTADO_DEL_MODELO.get(contenido.modelo, "No se usó"),
             "Un modelo de lenguaje que corre en nuestro servidor lee el texto de la imagen.",
         ))
+        if contenido.tipo_imagen in TIPO_DE_IMAGEN:
+            filas.append((
+                "Qué muestra la imagen",
+                TIPO_DE_IMAGEN[contenido.tipo_imagen],
+                "Lo dice la revisión automática. Nunca descarta un QR, un enlace ni lo que "
+                "encontraron nuestras reglas.",
+            ))
         if contenido.modelo == "ok":
             filas.append((
                 "Opinión de la revisión automática",
                 RIESGO_DEL_MODELO.get(contenido.riesgo_modelo, "No puede juzgarlo"),
                 "Es una sospecha. Suma 10 puntos como máximo y nunca baja el nivel.",
             ))
+    elif contenido.modelo:
+        filas.append((
+            "Revisión automática del mensaje",
+            ESTADO_DEL_MODELO_TEXTO.get(contenido.modelo, "No se usó"),
+            "Solo si nuestras reglas no encontraron nada. Cada sospecha debe citar el mensaje.",
+        ))
     filas.append((
         "Frases de estafa",
         ", ".join(NOMBRE_CATEGORIA[c] for c in contenido.categorias) or "Ninguna",

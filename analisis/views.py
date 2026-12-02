@@ -171,19 +171,28 @@ def resultado(request, publico):
 
 
 def _resultado_de_contenido(request, analisis: Analisis):
-    """Resultado de una captura, un QR o un texto, con el detalle de cada enlace."""
+    """Resultado de una captura, un QR o un texto, con el detalle de cada enlace.
+
+    Sin nivel (una foto sin relación, un mensaje sin hallazgos, una imagen que no se pudo
+    leer) la página dice qué pasó, sin color de riesgo ni cálculo.
+    """
     nivel, propio = analisis_de_contenido.veredicto_de(analisis)
     contenido = analisis_de_contenido.contenido_para_explicar(analisis)
     visible = analisis_de_contenido.visible_de(analisis)
     nombres = nombres_de_indicadores()
-    explicacion = explicar_contenido(nivel, contenido, propio)
+    explicacion = explicar_contenido(nivel, contenido, propio, analisis.estado)
     contexto = {
         "nivel": nivel,
         "clave": _clave(nivel),
         "etiqueta": _etiqueta(nivel, explicacion.etiqueta, analisis.estado),
         "tipo": NOMBRE_TIPO.get(contenido.tipo, ""),
+        "es_texto": contenido.tipo == Analisis.Tipo.TEXTO,
         "explicacion": explicacion,
-        "enlaces": analisis.enlaces.order_by("-nivel", "pk"),
+        # Del nivel más alto al más bajo; los enlaces sin nivel van al final.
+        "enlaces": sorted(
+            analisis.enlaces.order_by("pk"),
+            key=lambda enlace: 0 if enlace.nivel is None else -enlace.nivel - 1,
+        ),
         "qr": visible.get("qr", []),
         "citas": [
             {**cita, "nombre": nombres.get(cita["codigo"], "")}

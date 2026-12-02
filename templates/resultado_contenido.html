@@ -23,11 +23,13 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
       <div class="resultado-cuerpo">
         <p class="resultado-titular">{{ explicacion.titular }}</p>
         {% if explicacion.aclaracion %}<p class="resultado-aclaracion">{{ explicacion.aclaracion }}</p>{% endif %}
+        {% if explicacion.motivos %}
         <h2 class="resultado-titulo">Por qué</h2>
         <ul class="motivos">
           {% for motivo in explicacion.motivos %}<li>{{ motivo }}</li>
           {% endfor %}
         </ul>
+        {% endif %}
         <h2 class="resultado-titulo resultado-titulo-accion">Qué hacer</h2>
         <ol class="acciones">
           {% for accion in explicacion.acciones %}<li>{{ accion }}</li>
@@ -87,13 +89,18 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             <div><dt>{{ termino }}<span class="detalle-nota">{{ nota }}</span></dt><dd>{{ valor }}</dd></div>
             {% endfor %}
             {% if modelo.nombre and modelo.estado == "ok" %}
+            {% if es_texto %}
+            <div><dt>Modelo que revisó el mensaje<span class="detalle-nota">Corre en nuestro servidor. El mensaje no sale a otra empresa.</span></dt><dd class="mono">{{ modelo.nombre }}, {{ modelo.segundos }} s</dd></div>
+            {% else %}
             <div><dt>Modelo que leyó la imagen<span class="detalle-nota">Corre en nuestro servidor. La imagen no sale a otra empresa.</span></dt><dd class="mono">{{ modelo.nombre }}, {{ modelo.segundos }} s</dd></div>
             {% endif %}
+            {% endif %}
+            {% if not explicacion.calculo and fecha %}<div><dt>Fecha del análisis<span class="detalle-nota">Un enlace puede cambiar después de esta fecha.</span></dt><dd>{{ fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>{% endif %}
           </dl>
           {% if citas %}
           <div class="detalle-senales">
             <h3 class="detalle-subtitulo">Lo que marcó la revisión automática</h3>
-            <p class="detalle-fuentes-nota">Son sospechas, no pruebas. Lo que va entre comillas está escrito en la imagen. Tapamos los datos personales.</p>
+            <p class="detalle-fuentes-nota">Son sospechas, no pruebas. Lo que va entre comillas está escrito {% if es_texto %}en el mensaje{% else %}en la imagen{% endif %}. Tapamos los datos personales.</p>
             <ul>
               {% for cita in citas %}<li><b>{{ cita.nombre }}.</b> {% if cita.citado %}«{{ cita.evidencia }}»{% else %}{{ cita.evidencia }}{% endif %}</li>
               {% endfor %}
@@ -102,11 +109,13 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
           {% endif %}
           {% if extracto %}
           <div class="detalle-senales">
-            <h3 class="detalle-subtitulo">Texto que leímos en la imagen</h3>
+            <h3 class="detalle-subtitulo">{% if es_texto %}Texto que revisamos{% else %}Texto que leímos en la imagen{% endif %}</h3>
             <p class="detalle-fuentes-nota">Con los datos personales tapados. No lo guardamos: se borra en un día.</p>
             <p class="contenido-extracto">{{ extracto }}</p>
           </div>
           {% endif %}
+          {% if explicacion.calculo %}
+          {# Sin nivel no hay cálculo que mostrar: la fecha va con lo que se revisó. #}
           <h3 class="detalle-subtitulo detalle-seccion">Cómo llegamos al resultado</h3>
           <dl class="detalle-lista">
             {% for termino, valor, nota in explicacion.calculo %}
@@ -114,6 +123,7 @@ modelo pasa por el autoescapado de Django y se muestra como texto plano.
             {% endfor %}
             {% if fecha %}<div><dt>Fecha del análisis<span class="detalle-nota">Un enlace puede cambiar después de esta fecha.</span></dt><dd>{{ fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>{% endif %}
           </dl>
+          {% endif %}
         </details>
       </div>
     </article>
