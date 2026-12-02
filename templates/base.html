@@ -8,10 +8,15 @@
   {% block cabeza %}{% endblock %}
   <meta name="theme-color" content="#0A141B">
   <meta name="color-scheme" content="dark">
+  {# Ruta fija: las páginas de error se renderizan con otra configuración de rutas. #}
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/icono-192.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/icono-192.png' %}">
   <link rel="preload" href="{% static 'fonts/geist-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/sitio.css' %}">
   {# Sin defer a propósito: aplica el tamaño de texto y el contraste guardados antes de pintar. #}
   <script src="{% static 'js/accesibilidad.js' %}"></script>
+  <script src="{% static 'js/pwa.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </head>
 <body>
