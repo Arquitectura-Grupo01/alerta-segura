@@ -111,6 +111,10 @@ class RespuestaSegura:
     # Por qué se bloqueó, cuando resultado es "destino_bloqueado", o por qué no resolvió
     # el nombre, cuando es "no_resuelve".
     motivo: str = ""
+    # Última dirección que se intentó pedir, aunque no respondiera: después de una
+    # redirección es el destino que anunció la web anterior. Vacía si se bloqueó o si hubo
+    # demasiadas redirecciones. No va a la auditoría.
+    url_intentada: str = field(default="", compare=False)
 
 
 _PREFIJO_NAT64 = ipaddress.ip_network("64:ff9b::/96")
@@ -479,12 +483,14 @@ def pedir_url(
     with _crear_cliente(transporte, limite) as cliente:
         for salto in range(max_redirecciones + 1):
             if time.monotonic() > limite:
-                return RespuestaSegura(RESULTADO_TIEMPO_AGOTADO, saltos=salto)
+                return RespuestaSegura(RESULTADO_TIEMPO_AGOTADO, saltos=salto, url_intentada=actual)
             try:
                 ips = validar_url(actual)  # una sola resolución DNS por salto
             except NoResuelve as exc:
                 # Un nombre inexistente no es un intento de llegar a una red interna.
-                return RespuestaSegura(RESULTADO_NO_RESUELVE, saltos=salto, motivo=exc.motivo)
+                return RespuestaSegura(
+                    RESULTADO_NO_RESUELVE, saltos=salto, motivo=exc.motivo, url_intentada=actual
+                )
             except DestinoBloqueado as exc:
                 _auditar_bloqueo(exc.categoria, salto)
                 return RespuestaSegura(RESULTADO_BLOQUEADO, saltos=salto, motivo=exc.categoria)
@@ -492,7 +498,7 @@ def pedir_url(
                 cliente, metodo, actual, ips, limite, encabezados, datos
             )
             if respuesta is not None:
-                return _con_saltos(respuesta, salto)
+                return _con_saltos(respuesta, salto, actual)
             if salto == max_redirecciones:
                 return RespuestaSegura(RESULTADO_DEMASIADAS_REDIRECCIONES, saltos=salto)
             try:
@@ -581,8 +587,8 @@ def pedir_modelo(cuerpo: dict, segundos: float, *, transporte=None) -> dict:
     return respuesta_json
 
 
-def _con_saltos(respuesta: RespuestaSegura, saltos: int) -> RespuestaSegura:
+def _con_saltos(respuesta: RespuestaSegura, saltos: int, intentada: str) -> RespuestaSegura:
     return RespuestaSegura(
         respuesta.resultado, respuesta.codigo_http, respuesta.url_final, respuesta.cuerpo,
-        respuesta.encabezados, saltos, respuesta.motivo,
+        respuesta.encabezados, saltos, respuesta.motivo, url_intentada=intentada,
     )

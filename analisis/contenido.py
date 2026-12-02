@@ -39,7 +39,7 @@ from analisis.imagen import preparar
 from analisis.models import Analisis
 from analisis.normalizacion import URLInvalida, normalizar
 from analisis.orquestador import Ocupado, analizar_enlace
-from analisis.texto import ResultadoTexto, analizar_texto, extraer_enlaces
+from analisis.texto import PUNTAJE_MARCA, ResultadoTexto, analizar_texto, extraer_enlaces
 from catalogo.models import DominioOficial
 from core.enmascarado import enmascarar
 from motor.contenido import Contenido, EnlaceVisto
@@ -444,7 +444,7 @@ def _marcas(
     # Las reglas del texto ya vieron el dominio oficial escrito en el mensaje.
     if reglas is not None and reglas.marca == 0 and set(vistas) <= set(reglas.marcas):
         con_oficial = True
-    return vistas, 0 if con_oficial else 60, del_modelo
+    return vistas, 0 if con_oficial else PUNTAJE_MARCA, del_modelo
 
 
 def _tiene_oficial(oficiales: tuple[str, ...], dominios: set[str]) -> bool:
@@ -471,7 +471,10 @@ def _senales(tipo, reglas, revision, valor_marca) -> Senales | None:
         ingenieria_social=reglas.puntaje,
         marca=valor_marca,
         credenciales_con_urgencia=reglas.credenciales_con_urgencia,
-        suplantacion_con_pedido=reglas.suplantacion_con_pedido,
+        # Las reglas comparan la marca con el host escrito, que en un acortador nunca es el
+        # oficial. Vale lo que dice `valor_marca`, que mira la web donde termina cada enlace:
+        # un bit.ly a la web oficial no es un enlace ajeno, y uno que no se pudo seguir sí.
+        suplantacion_con_pedido=reglas.suplantacion_con_pedido and valor_marca == PUNTAJE_MARCA,
         premio_con_pedido=reglas.premio_con_pedido,
         instrucciones_ocultas=ordenes,
     )

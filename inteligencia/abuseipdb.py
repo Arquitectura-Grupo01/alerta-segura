@@ -24,6 +24,7 @@ class AbuseIPDB(Fuente):
     titulo = "AbuseIPDB"
     requiere_clave = True
     cuota_diaria = 1000
+    solo_por_host = True
 
     def _consultar(self, url: str) -> Respuesta:
         ip = _ip_del_destino(urlsplit(url).hostname or "")
