@@ -13,7 +13,13 @@ Lo que recibe el ciudadano:
 - Enlaces (`/analizar/`). La dirección se normaliza, se sigue desde el servidor con `core.net.pedir_url` hasta 3 redirecciones, se revisa con heurísticas propias, con la edad de la web por RDAP, con el catálogo de marcas y con seis fuentes externas. `motor` calcula el nivel y lo explica con 3 a 5 motivos. Sin fuentes externas la cobertura no llega a 70 % y el resultado nunca es Seguro.
 - Capturas de pantalla y fotos de un QR (`/analizar/imagen/`). La imagen se valida por su firma (JPG, PNG o WEBP, 5 MB y 40 millones de píxeles como máximo), se lee en memoria y nunca se guarda. Un QR se decodifica con zxing-cpp; uno de pago muestra el comercio y la ciudad para compararlos con la app. La captura va, reducida a 1280 px y sin metadatos, al servidor de inferencia del equipo, donde un modelo multimodal (Qwen3-VL 4B) devuelve la transcripción y los indicadores que ve. Los enlaces de la imagen o del QR pasan por el análisis de enlaces.
 - Texto de un mensaje (`/analizar/texto/`), hasta 5000 caracteres. `analisis/texto.py` busca pedidos de claves o de pago, urgencia, premios, suplantación, órdenes escondidas para engañar a programas como este y las modalidades peruanas frecuentes, y extrae los enlaces.
-- El nivel de una captura, un QR o un texto es el más alto entre lo que dice el contenido y lo que salió de sus enlaces. Sin texto ni enlaces que revisar, el mínimo es Ten cuidado: la plataforma nunca dice que una imagen es segura sin evidencia.
+- El nivel de una captura, un QR o un texto es el más alto entre lo que dice el contenido y lo que salió de sus enlaces. Un enlace limpio, o la web oficial de la marca, nunca vuelve seguro un mensaje con señales de engaño: las estafas lo ponen para ganarse la confianza, y el resultado lo dice.
+- El estado del análisis va aparte del nivel (`motor/estado.py`): completo, parcial, información insuficiente, sin relación con estafas, dominio inexistente, página no disponible y sin acceso. Que algo no se pueda analizar no es evidencia de riesgo: sin evidencia, esos casos no reciben nivel y la página lo explica con un encabezado neutro («Dominio no encontrado», «Página no disponible», «Nada que analizar»). Con evidencia, como un dominio inexistente que imita a un banco, el nivel se conserva.
+- `core/net.py` separa un dominio inexistente (NXDOMAIN) de una falla pasajera del DNS y reconoce el error de certificado; `analisis/destino.py` distingue 404, 410, 403, errores del servidor, tiempo agotado y redirecciones.
+- Contenido de terceros (`analisis/plataformas.py`): un grupo de Telegram, un formulario de Google, un archivo de Drive, un repositorio de GitHub o un subdominio gratuito no heredan la edad ni la reputación de la plataforma. Sin evidencia, el resultado dice que no se pudo verificar el contenido. Nunca se entra a un grupo ni se descarga un archivo.
+- La página final de un enlace se lee sin ejecutarla (`analisis/pagina.py`): un formulario que pide la clave o la tarjeta con el nombre de una marca, fuera de su web oficial, es Peligroso.
+- Imitación de marcas: marca como subdominio, junto a otra palabra en el nombre (`bcp-validacion.com`), con letras de otro alfabeto que se ven iguales, antes de una «@», a una o dos letras del nombre oficial o en la ruta de un recurso de terceros. Imitar a una marca o esconder el destino nunca da Seguro, aunque la web tenga años y nadie la reporte.
+- El modelo local dice qué muestra una imagen. Una foto o un meme sin hallazgos, sin QR y sin enlaces no se analiza; un mensaje cotidiano tampoco recibe nivel, y la página aclara que eso no garantiza que sea confiable.
 - Resultado en `/resultado/<uuid>/`, con identificador aleatorio y `Cache-Control: no-store`: nivel, motivos, qué hacer, detalle técnico colapsado, botón «Avisar a un familiar» desde Ten cuidado y reporte de desacuerdo. Lo que se vio en la imagen (citas, extracto y contenido del QR) se muestra enmascarado y vive 24 h en la caché técnica.
 - Guía «Ya hice clic, di mis datos o pagué» (`/guia/`), estafas frecuentes en el Perú (`/estafas-frecuentes/`), páginas legales, `security.txt` y el formulario «Mi web aparece por error».
 - Instalable como app (`manifest.webmanifest`, `sw.js` y `static/js/pwa.js`). En Android aparece en el menú de compartir: un enlace compartido llega al inicio ya pegado.
@@ -43,7 +49,7 @@ Datos y seguridad:
 - `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
 - `docs/pruebas-seguridad.md` cruza cada caso de `docs/seguridad.md` con su test (OWASP WSTG y ASVS).
 
-Hay 2194 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `core`, `motor` e `inteligencia`.
+Hay 3422 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `core`, `motor` e `inteligencia`. `tests/test_engano.py` reúne las entradas hechas para engañar al motor: estafas con enlace limpio, evasión de las reglas de texto, homógrafos y prompt injection.
 
 ### Pendiente
 
@@ -51,6 +57,14 @@ Hay 2194 tests en `tests/`. Pasan contra PostgreSQL con cobertura del 97 % en `c
 - Montar el servidor de inferencia en una máquina con GPU y cargar sus variables en Render (ver [Servidor de inferencia](#servidor-de-inferencia)). Sin `ALERTA_MODELO_URL`, las capturas se analizan solo por su QR y sus enlaces.
 - Probar la instalación en un Android real y el menú de compartir.
 - La prueba con 20 personas de la tarea 58.
+
+### Limitaciones conocidas
+
+- Una marca con nombre de 1 o 2 letras (`bn.com.pe`) no se busca dentro de otros nombres, porque casi cualquier dominio corto coincidiría: `bn-bono-familiar.com` no se reconoce como imitación por su nombre, solo por lo que pide el mensaje.
+- La imitación se reconoce contra el catálogo de marcas. Una marca que no está en el catálogo no se puede imitar a los ojos del motor.
+- El modelo local no lee páginas web: la página final se revisa con reglas (campos de clave o tarjeta y nombres del catálogo), sin ver logos ni colores.
+- Una imagen borrosa con partes nítidas puede salir «Nada que analizar» en lugar de «No pudimos leer la imagen». El resultado no alarma, pero no pide una captura más nítida.
+- La evaluación de precisión (86 entradas sintéticas, ver el PR) compara versiones del código; no es una tasa de acierto general.
 
 ## Arquitectura
 
