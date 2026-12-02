@@ -1992,3 +1992,223 @@ html[data-contraste="alto"] .boton-inicio,
 html[data-contraste="alto"] .saltar { text-decoration: none; }
 
 html[data-contraste="alto"] :focus-visible { outline-width: 4px; }
+
+/* Captura, QR y texto en el inicio (tareas 26, 42 a 44). Dos formularios con la misma
+   jerarquía: debajo del campo principal y sin competir con él. */
+
+.otras {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 1px solid var(--linea);
+}
+
+.otras-titulo {
+  max-width: 34ch;
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.otras-formas {
+  display: grid;
+  gap: 36px;
+  margin-top: 24px;
+}
+
+@media (min-width: 900px) {
+  .otras-formas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+  }
+}
+
+.otra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.otra-nota {
+  margin: 0;
+  color: var(--secundario);
+  font-size: 1rem;
+}
+
+.otra .mensaje { margin-top: 0; }
+
+.archivo {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--cuerpo);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.archivo::file-selector-button {
+  min-height: 40px;
+  margin-right: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.archivo:focus-visible {
+  outline: none;
+  border-color: rgba(var(--luz), 0.6);
+  box-shadow: 0 0 0 3px rgba(var(--luz), 0.2);
+}
+
+.archivo[aria-invalid="true"] { border-color: var(--error); }
+
+.texto-mensaje { min-height: 9rem; }
+
+.otra-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.boton-secundario {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+@media (hover: hover) {
+  .boton-secundario:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* El que envía va en el color de texto, como el botón principal pero más chico. */
+.boton-principal {
+  border-color: var(--texto);
+  background-color: var(--texto);
+  color: var(--noche);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .boton-principal:hover:not(:disabled) {
+    border-color: var(--texto);
+    background-color: var(--noche);
+    color: var(--texto);
+  }
+}
+
+.boton-secundario:disabled { cursor: progress; opacity: 0.6; }
+
+.camara {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+
+.camara-video {
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 12px;
+  background: #000;
+}
+
+/* Resultado de una captura, un QR o un texto. */
+
+.resultado-tipo { font-family: var(--sans); }
+
+.contenido-bloque {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--linea);
+}
+
+.contenido-subtitulo {
+  color: var(--texto);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.contenido-lista,
+.contenido-enlaces {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contenido-lista li + li,
+.contenido-enlaces li + li { margin-top: 12px; }
+
+.contenido-lista p { margin: 0; }
+
+.contenido-lista .contenido-nota {
+  margin-top: 6px;
+  color: var(--secundario);
+  font-size: 0.9375rem;
+}
+
+/* Un destino se lee, nunca se abre: texto partible en cualquier punto. */
+.contenido-destino {
+  display: block;
+  margin-top: 4px;
+  color: var(--texto);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.contenido-enlaces li {
+  display: grid;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+}
+
+@media (min-width: 640px) {
+  .contenido-enlaces li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .contenido-enlaces .contenido-destino { margin-top: 0; }
+}
+
+.contenido-enlace-nivel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-nivel);
+  font-weight: 600;
+}
+
+.contenido-ver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--texto);
+}
+
+.contenido-extracto {
+  margin: 8px 0 0;
+  color: var(--cuerpo);
+  font-size: 0.9375rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -4,7 +4,7 @@
 {% block titulo %}¿Este enlace es una estafa? Alerta Segura{% endblock %}
 {% block descripcion %}Pega el enlace que te llegó y te decimos qué tan riesgoso es y qué hacer. Gratis y sin registro.{% endblock %}
 
-{% block scripts %}<script src="{% static 'js/inicio.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/inicio.js' %}" defer></script><script src="{% static 'js/contenido.js' %}" defer></script>{% endblock %}
 
 {% block contenido %}
 <section class="hero" aria-labelledby="titulo">
@@ -31,6 +31,46 @@
       <p class="aviso" id="enlace-aviso"><strong>Nunca escribas aquí contraseñas, claves ni códigos.</strong> Para revisar un enlace no los necesitamos.</p>
       {% csrf_token %}
     </form>
+
+    {% comment %}
+    Captura, QR y texto (tareas 26, 42 a 44). La imagen se lee en el servidor y no se guarda.
+    La cámara la ofrece contenido.js solo si el navegador la permite; siempre queda subir
+    una imagen. Cada token va al final del formulario, como arriba.
+    {% endcomment %}
+    <div class="otras" aria-labelledby="otras-titulo">
+      <h2 class="otras-titulo" id="otras-titulo">¿Te llegó una captura, un código QR o un mensaje sin enlace?</h2>
+      <div class="otras-formas">
+        <form class="otra" id="form-imagen" method="post" action="{% url 'analizar_imagen' %}" enctype="multipart/form-data" novalidate data-contenido="la imagen">
+          <label class="etiqueta" for="imagen">Sube la captura o la foto del QR</label>
+          <p class="otra-nota" id="imagen-nota">JPG, PNG o WEBP de hasta 5 MB. La leemos en nuestro servidor y no la guardamos.</p>
+          <input class="archivo" id="imagen" name="imagen" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="imagen-nota imagen-mensaje"{% if error_imagen %} aria-invalid="true"{% endif %}>
+          <div class="camara" data-camara hidden>
+            <video class="camara-video" data-video playsinline muted></video>
+            <div class="otra-acciones">
+              <button class="boton-secundario" type="button" data-tomar>Tomar la foto</button>
+              <button class="boton-secundario" type="button" data-cerrar>Cerrar la cámara</button>
+            </div>
+          </div>
+          <div class="otra-acciones">
+            <button class="boton-secundario boton-principal" type="submit" data-enviar>Analizar la imagen</button>
+            <button class="boton-secundario" type="button" data-abrir-camara hidden>Usar la cámara</button>
+          </div>
+          <p class="mensaje" id="imagen-mensaje" aria-live="polite"{% if error_imagen %} data-tipo="error"{% endif %}>{{ error_imagen }}</p>
+          {% csrf_token %}
+        </form>
+
+        <form class="otra" id="form-texto" method="post" action="{% url 'analizar_texto' %}" novalidate data-contenido="el mensaje">
+          <label class="etiqueta" for="texto">Pega el texto del mensaje</label>
+          <p class="otra-nota" id="texto-nota">Revisamos sus frases y sus enlaces. Puedes borrar tus datos antes: no los necesitamos.</p>
+          <textarea class="contacto-campo texto-mensaje" id="texto" name="texto" rows="5" maxlength="5000" spellcheck="false" aria-describedby="texto-nota texto-mensaje"{% if error_texto %} aria-invalid="true"{% endif %}>{{ texto }}</textarea>
+          <div class="otra-acciones">
+            <button class="boton-secundario boton-principal" type="submit" data-enviar>Analizar el texto</button>
+          </div>
+          <p class="mensaje" id="texto-mensaje" aria-live="polite"{% if error_texto %} data-tipo="error"{% endif %}>{{ error_texto }}</p>
+          {% csrf_token %}
+        </form>
+      </div>
+    </div>
   </div>
 </section>
 

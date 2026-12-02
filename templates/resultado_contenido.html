@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ nivel.texto }}. Resultado del análisis en Alerta Segura{% endblock %}
+{% block cabeza %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block contenido %}
+{% comment %}
+Resultado de una captura, un código QR o un texto (tareas 27, 42 a 44). Mismo orden que el
+de un enlace: nivel, motivos, qué hacer y detalle técnico colapsado. Ningún enlace ni el
+destino de un QR es clicable: se muestran como texto. Lo que viene de la imagen o del
+modelo pasa por el autoescapado de Django y se muestra como texto plano.
+{% endcomment %}
+<section class="pagina-resultado" aria-labelledby="resultado-nivel">
+  <div class="contenedor">
+    <p class="resultado-contexto">Resultado del análisis</p>
+    <article class="resultado resultado-principal nivel-{{ nivel.clave }}">
+      <div class="resultado-nivel">
+        <svg aria-hidden="true" focusable="false" width="36" height="36"><use href="#i-{{ nivel.clave }}"/></svg>
+        <h1 class="resultado-palabra" id="resultado-nivel">{{ nivel.texto }}</h1>
+        <p class="resultado-dominio resultado-tipo"><span class="oculto">Qué revisamos: </span>{{ tipo }}</p>
+      </div>
+      <div class="resultado-cuerpo">
+        <p class="resultado-titular">{{ explicacion.titular }}</p>
+        {% if explicacion.aclaracion %}<p class="resultado-aclaracion">{{ explicacion.aclaracion }}</p>{% endif %}
+        <h2 class="resultado-titulo">Por qué</h2>
+        <ul class="motivos">
+          {% for motivo in explicacion.motivos %}<li>{{ motivo }}</li>
+          {% endfor %}
+        </ul>
+        <h2 class="resultado-titulo resultado-titulo-accion">Qué hacer</h2>
+        <ol class="acciones">
+          {% for accion in explicacion.acciones %}<li>{{ accion }}</li>
+          {% endfor %}
+        </ol>
+        {% if explicacion.modalidad %}
+        <p class="resultado-modalidad">{{ explicacion.modalidad.1 }} <a href="{% url 'modalidades' %}#{{ explicacion.modalidad.0 }}">Mira cómo funciona</a></p>
+        {% endif %}
+
+        {% if qr %}
+        <div class="contenido-bloque">
+          <h2 class="contenido-subtitulo">{% if qr|length == 1 %}Lo que trae el código QR{% else %}Lo que traen los códigos QR{% endif %}</h2>
+          <ul class="contenido-lista">
+            {% for codigo in qr %}
+            <li>
+              {% if codigo.tipo == "pago" %}
+              <p>Es un pago{% if codigo.comercio %} a <b>{{ codigo.comercio }}</b>{% endif %}{% if codigo.ciudad %}, en {{ codigo.ciudad }}{% endif %}.</p>
+              <p class="contenido-nota">Compara ese nombre con el que muestra tu app antes de pagar. Si no coincide, no pagues: alguien pudo pegar un QR encima del verdadero.</p>
+              {% elif codigo.tipo == "enlace" %}
+              <p>Lleva a esta dirección:</p>
+              <p class="contenido-destino mono">{{ codigo.texto }}</p>
+              {% else %}
+              <p>Trae este texto:</p>
+              <p class="contenido-destino mono">{{ codigo.texto }}</p>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        {% if enlaces %}
+        <div class="contenido-bloque">
+          <h2 class="contenido-subtitulo">{% if enlaces|length == 1 %}El enlace que encontramos{% else %}Los enlaces que encontramos{% endif %}</h2>
+          <ul class="contenido-enlaces">
+            {% for enlace in enlaces %}
+            <li class="nivel-{{ enlace.nivel_clave }}">
+              <span class="contenido-enlace-nivel"><svg aria-hidden="true" focusable="false" width="20" height="20"><use href="#i-{{ enlace.nivel_clave }}"/></svg>{{ enlace.get_nivel_display }}</span>
+              <span class="contenido-destino mono">{{ enlace.dominio }}</span>
+              <a class="contenido-ver" href="{% url 'resultado' enlace.publico %}">Ver por qué<span class="oculto"> salió {{ enlace.get_nivel_display }} {{ enlace.dominio }}</span></a>
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+
+        <details class="detalle">
+          <summary>Ver detalle técnico</summary>
+          <h3 class="detalle-subtitulo detalle-primero">Lo que revisamos</h3>
+          <dl class="detalle-lista">
+            {% for termino, valor, nota in explicacion.detalle %}
+            <div><dt>{{ termino }}<span class="detalle-nota">{{ nota }}</span></dt><dd>{{ valor }}</dd></div>
+            {% endfor %}
+            {% if modelo.nombre and modelo.estado == "ok" %}
+            <div><dt>Modelo que leyó la imagen<span class="detalle-nota">Corre en nuestro servidor. La imagen no sale a otra empresa.</span></dt><dd class="mono">{{ modelo.nombre }}, {{ modelo.segundos }} s</dd></div>
+            {% endif %}
+          </dl>
+          {% if citas %}
+          <div class="detalle-senales">
+            <h3 class="detalle-subtitulo">Lo que marcó la revisión automática</h3>
+            <p class="detalle-fuentes-nota">Son sospechas, no pruebas. Lo que va entre comillas está escrito en la imagen. Tapamos los datos personales.</p>
+            <ul>
+              {% for cita in citas %}<li><b>{{ cita.nombre }}.</b> {% if cita.citado %}«{{ cita.evidencia }}»{% else %}{{ cita.evidencia }}{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+          {% if extracto %}
+          <div class="detalle-senales">
+            <h3 class="detalle-subtitulo">Texto que leímos en la imagen</h3>
+            <p class="detalle-fuentes-nota">Con los datos personales tapados. No lo guardamos: se borra en un día.</p>
+            <p class="contenido-extracto">{{ extracto }}</p>
+          </div>
+          {% endif %}
+          <h3 class="detalle-subtitulo detalle-seccion">Cómo llegamos al resultado</h3>
+          <dl class="detalle-lista">
+            {% for termino, valor, nota in explicacion.calculo %}
+            <div><dt>{{ termino }}<span class="detalle-nota">{{ nota }}</span></dt><dd>{{ valor }}</dd></div>
+            {% endfor %}
+            {% if fecha %}<div><dt>Fecha del análisis<span class="detalle-nota">Un enlace puede cambiar después de esta fecha.</span></dt><dd>{{ fecha|date:"j \d\e F \d\e Y, H:i" }}</dd></div>{% endif %}
+          </dl>
+        </details>
+      </div>
+    </article>
+    {% include "parciales/desacuerdo.html" %}
+    <p class="resultado-otro">
+      <a class="boton-analizar" href="{% url 'inicio' %}">Analizar otra cosa<svg aria-hidden="true" focusable="false" width="18" height="18"><use href="#i-flecha"/></svg></a>
+    </p>
+  </div>
+</section>
+
+{% if mostrar_guia %}{% include "parciales/ya_hice_clic.html" %}{% endif %}
+{% endblock %}

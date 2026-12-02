@@ -183,13 +183,15 @@ VIRUSTOTAL_API_KEY = env("VIRUSTOTAL_API_KEY", default="")
 URLSCAN_API_KEY = env("URLSCAN_API_KEY", default="")
 ABUSEIPDB_API_KEY = env("ABUSEIPDB_API_KEY", default="")
 
-# Modelo de lenguaje local para revisar imágenes (tarea 51). Vacío = apagado, como pide
-# AGENTS.md. Es la dirección de Ollama en la máquina o en la red privada del equipo; la
-# usa solo core.net.pedir_modelo. El token es opcional, para un proxy que autentica.
+# Servidor de inferencia con el modelo multimodal que lee las imágenes (tarea 51). Vacío =
+# apagado, como pide AGENTS.md. En desarrollo, Ollama en la misma máquina; en el despliegue,
+# el proxy de infra/inferencia/ en otra, con su token. Solo lo usa core.net.pedir_modelo:
+# el navegador nunca llega al modelo. Gunicorn corta a los 90 s (scripts/entrypoint.sh):
+# el plazo del modelo más el de los enlaces de una imagen deben caber ahí.
 ALERTA_MODELO_URL = env("ALERTA_MODELO_URL", default="")
 ALERTA_MODELO_NOMBRE = env("ALERTA_MODELO_NOMBRE", default="qwen3-vl:4b-instruct")
 ALERTA_MODELO_TOKEN = env("ALERTA_MODELO_TOKEN", default="")
-ALERTA_MODELO_SEGUNDOS = env.int("ALERTA_MODELO_SEGUNDOS", default=60)
+ALERTA_MODELO_SEGUNDOS = min(env.int("ALERTA_MODELO_SEGUNDOS", default=25), 45)
 
 LOGGING = {
     "version": 1,

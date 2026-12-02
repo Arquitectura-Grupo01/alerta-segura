@@ -1,7 +1,10 @@
-"""Revisión de una imagen con el modelo de lenguaje local (tarea 51).
+"""Revisión de una imagen con el modelo de lenguaje multimodal (tarea 51).
 
-El modelo corre en Ollama, en la misma máquina o en la red privada del equipo, sin
-internet, herramientas ni base de datos. Está apagado si `ALERTA_MODELO_URL` está vacía.
+El modelo corre en nuestro servidor de inferencia: Ollama autoalojado, en la misma máquina
+del backend durante el desarrollo o en otra detrás de un proxy con token en el despliegue
+(`infra/inferencia/`). El ciudadano no instala ni descarga nada, y su navegador nunca
+habla con el modelo: solo el backend lo llama. El servidor no tiene internet, herramientas
+ni base de datos. Está apagado si `ALERTA_MODELO_URL` está vacía.
 
 Qué hace el modelo y qué no:
 - Transcribe el texto que se ve en la imagen y marca indicadores de una lista cerrada.
@@ -37,9 +40,10 @@ from core.net import ModeloNoDisponible, pedir_modelo
 logger = logging.getLogger(__name__)
 
 # Una sola revisión a la vez por proceso: la GPU atiende una imagen por vez y una cola
-# larga solo alarga la espera de todos.
+# larga solo alarga la espera de todos. Con el turno ocupado más de esto, el análisis
+# sigue sin el modelo y lo dice.
 MAX_SIMULTANEOS = 1
-ESPERA_DE_TURNO_SEGUNDOS = 20
+ESPERA_DE_TURNO_SEGUNDOS = 10
 # Tope de lo que escribe el modelo. Una captura de un chat cabe con holgura.
 MAX_TOKENS = 1200
 LARGO_TRANSCRIPCION = 4000

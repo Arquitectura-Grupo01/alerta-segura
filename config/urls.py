@@ -9,6 +9,8 @@ from curacion import views as curacion
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("analizar/", analisis.analizar, name="analizar"),
+    path("analizar/imagen/", analisis.analizar_imagen, name="analizar_imagen"),
+    path("analizar/texto/", analisis.analizar_texto, name="analizar_texto"),
     path("resultado/<uuid:publico>/", analisis.resultado, name="resultado"),
     path("resultado/<uuid:publico>/reporte/", curacion.reportar, name="reportar"),
     path("guia/", views.guia, name="guia"),
