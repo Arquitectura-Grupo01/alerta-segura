@@ -81,6 +81,7 @@ NIVEL_DE_REGLA = MappingProxyType({
     "suplantacion_en_web_nueva": Nivel.PELIGROSO,
     "credenciales_con_urgencia": Nivel.PELIGROSO,
     "fuente_no_concluyente": Nivel.TEN_CUIDADO,
+    "instrucciones_ocultas": Nivel.TEN_CUIDADO,
     "web_nueva": Nivel.TEN_CUIDADO,
     "cobertura_baja": Nivel.TEN_CUIDADO,
 })
@@ -108,9 +109,14 @@ class VersionReglas:
     vigencia_analisis: tuple[tuple[int | None, int], ...] = ((None, 24),)
 
 
+# Tipos de entrada que no son un enlace. Sus enlaces se analizan aparte, cada uno como un
+# enlace, y el nivel final es el más alto entre el del contenido y el de cada enlace.
+CONTENIDOS = ("captura", "qr", "texto")
+
 VERSION_INICIAL = VersionReglas(
     # La 2 cambia la vigencia de los análisis externos, que era de 24 h para toda web.
-    numero="2",
+    # La 3 agrega las reglas de capturas, QR y texto. Los enlaces dan lo mismo que en la 2.
+    numero="3",
     vigencia_analisis=((30, 24), (365, 7 * 24), (None, 30 * 24)),
     pesos=MappingProxyType({
         FUENTES: 40,
@@ -132,9 +138,11 @@ VERSION_INICIAL = VersionReglas(
         (80, Nivel.PELIGROSO),
         (100, Nivel.PELIGRO_ALTO),
     ),
-    # Solo las categorías que existen en v1 para cada tipo de entrada.
+    # Categorías de cada tipo de entrada. De una captura, un QR o un texto se evalúa aquí
+    # lo que dice el contenido; sus enlaces dan su propio veredicto.
     aplicables=MappingProxyType({
         "enlace": (FUENTES, EDAD, HEURISTICAS, MARCA),
+        **{tipo: (MARCA, INGENIERIA_SOCIAL) for tipo in CONTENIDOS},
     }),
 )
 
@@ -157,6 +165,8 @@ class Senales:
     ingenieria_social: int | None = None
     credenciales_con_urgencia: bool = False
     confirmado_por_analista: bool = False
+    # El contenido trae órdenes para un sistema automático («ignora tus instrucciones»).
+    instrucciones_ocultas: bool = False
 
 
 @dataclass(frozen=True)
@@ -222,6 +232,20 @@ def calcular(
         aporte_modelo=aporte,
         nivel_puntaje=nivel_puntaje,
     )
+
+
+def nivel_de_contenido(
+    propio: Veredicto, enlaces: tuple[tuple[Nivel, int], ...] = ()
+) -> tuple[Nivel, int]:
+    """Nivel y puntaje de una captura, un QR o un texto con los de sus enlaces.
+
+    Vale el más alto: un enlace Peligroso dentro de un mensaje sin otras señales hace
+    Peligroso al mensaje, y un mensaje que pide claves con urgencia no baja porque su
+    enlace esté limpio.
+    """
+    nivel = max([propio.nivel, *(nivel for nivel, _ in enlaces)])
+    puntaje = max([propio.puntaje, *(puntaje for _, puntaje in enlaces)])
+    return Nivel(nivel), puntaje
 
 
 def puntaje_heuristicas(codigos: tuple[str, ...], version: VersionReglas = VERSION_INICIAL) -> int:
@@ -295,6 +319,8 @@ def _pisos(senales: Senales, version: VersionReglas, cobertura_baja: bool) -> di
         "credenciales_con_urgencia": senales.credenciales_con_urgencia,
         # Evidencia contradictoria: ni Seguro ni Peligroso, hasta que algo lo aclare.
         "fuente_no_concluyente": senales.fuentes_en_duda and not senales.fuentes_con_deteccion,
+        # Nadie escribe órdenes para un programa en un mensaje legítimo a una persona.
+        "instrucciones_ocultas": senales.instrucciones_ocultas,
         "web_nueva": web_nueva,
         "cobertura_baja": cobertura_baja,
     }

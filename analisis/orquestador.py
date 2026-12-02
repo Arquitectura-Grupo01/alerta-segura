@@ -18,6 +18,7 @@ from django.utils import timezone
 from analisis.destino import seguir_enlace
 from analisis.edad import edad_en_dias, es_web_propia
 from analisis.heuristicas import HEURISTICAS, detectar_senales, marca_imitada
+from analisis.huella import patron_de_ruta
 from analisis.models import Analisis
 from analisis.normalizacion import EnlaceNormalizado, URLInvalida, normalizar
 from catalogo.models import DominioOficial
@@ -258,6 +259,8 @@ def _registrar(
         marca_suplantada=datos.get("marca_suplantada", ""),
         modalidad=datos.get("modalidad", ""),
         desde_cache=desde_cache,
+        # El modelo lo borra por debajo de Peligroso. Sirve para agrupar campañas.
+        patron_ruta=patron_de_ruta(enlace.ruta),
     )
 
 
