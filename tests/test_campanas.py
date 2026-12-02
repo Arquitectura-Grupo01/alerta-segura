@@ -181,3 +181,17 @@ def test_las_vistas_de_campanas_sin_sesion_dan_302_o_403(client):
     for ruta in rutas:
         for metodo in (client.get, client.post):
             assert metodo(ruta).status_code in (302, 403), ruta
+
+
+def test_el_panel_cuenta_solo_las_campanas_activas(analista):
+    from curacion.estadisticas import pendientes
+
+    crear(huella=simhash(MENSAJE))
+    vieja = crear("otra.example", huella=simhash("Ganaste un bono del Estado, cóbralo hoy"))
+    Campana.objects.filter(observaciones__analisis=vieja).update(
+        ultima_observacion=timezone.now() - timedelta(days=31)
+    )
+    assert pendientes()["campanas_activas"] == 1
+    _, cliente = analista
+    respuesta = cliente.get(reverse("admin:panel"))
+    assert respuesta.context["pendientes"]["campanas_activas"] == 1

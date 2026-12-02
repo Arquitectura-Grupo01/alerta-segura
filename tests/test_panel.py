@@ -241,7 +241,9 @@ def test_los_reportes_y_los_pedidos_llegan_al_panel(analista):
     assert reverse("admin:curacion_caso", args=["tienda.example"]) in html
     # Lo que escribe un ciudadano se muestra escapado.
     assert "Es mi tienda &lt;b&gt;real&lt;/b&gt;" in html
-    assert respuesta.context["pendientes"] == {"reportes": 2, "pedidos": 1, "casos": 2}
+    assert respuesta.context["pendientes"] == {
+        "reportes": 2, "pedidos": 1, "casos": 2, "campanas_activas": 0,
+    }
 
 
 def test_la_seguridad_solo_la_ve_un_administrador(analista, administrador):

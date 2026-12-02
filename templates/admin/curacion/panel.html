@@ -36,6 +36,7 @@ uno tiene una tabla con los mismos números.
   <div class="cifra"><dt>Casos en la cola</dt><dd><a href="{% url 'admin:curacion_reportedesacuerdo_changelist' %}">{{ pendientes.casos }}</a><span class="cifra-nota">webs con algo pendiente</span></dd></div>
   <div class="cifra"><dt>Reportes pendientes</dt><dd>{{ pendientes.reportes }}<span class="cifra-nota">«¿Te parece equivocado?»</span></dd></div>
   <div class="cifra"><dt>Pedidos pendientes</dt><dd>{{ pendientes.pedidos }}<span class="cifra-nota">«Mi web aparece por error»</span></dd></div>
+  <div class="cifra"><dt>Campañas activas</dt><dd><a href="{% url 'admin:curacion_campana_changelist' %}">{{ pendientes.campanas_activas }}</a><span class="cifra-nota">con envíos en los últimos 30 días</span></dd></div>
 </dl>
 
 <h2 class="visually-hidden">Resumen del período</h2>

@@ -23,7 +23,7 @@ from inteligencia.fuentes import estado_operativo
 from motor.modalidades import MODALIDADES
 from motor.riesgo import Nivel
 
-from .models import ReporteDesacuerdo, SolicitudRevision
+from .models import Campana, ReporteDesacuerdo, SolicitudRevision
 
 LIMA = ZoneInfo("America/Lima")
 DIAS_POR_DEFECTO = 30
@@ -313,6 +313,8 @@ def pendientes() -> dict:
         "reportes": reportes_pendientes.count(),
         "pedidos": pedidos_pendientes.count(),
         "casos": len(webs),
+        # Inactiva = sin observaciones en 30 días; se calcula al leer (tarea 47).
+        "campanas_activas": Campana.objects.activas().count(),
     }
 
 
