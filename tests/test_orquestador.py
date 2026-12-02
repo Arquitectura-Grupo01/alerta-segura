@@ -517,7 +517,13 @@ def test_en_un_alojamiento_compartido_no_valen_la_edad_ni_la_reputacion_de_la_we
     guardado = Analisis.objects.get()
     assert vistas == [""]
     assert guardado.senales["edad_dias"] is None
-    assert guardado.nivel >= Nivel.TEN_CUIDADO
+    # Nunca Seguro. La página de netlify.app la publicó cualquiera: sin evidencia queda
+    # sin nivel, como contenido no verificado.
+    assert guardado.nivel != Nivel.SEGURO
+    if "netlify" in enlace:
+        assert (guardado.estado, guardado.nivel) == ("insuficiente", None)
+    else:
+        assert guardado.nivel >= Nivel.TEN_CUIDADO
 
 
 def test_la_fuente_recibe_la_web_cuando_tiene_reputacion_propia(client, monkeypatch):

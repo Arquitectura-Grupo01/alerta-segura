@@ -81,14 +81,20 @@ NIVEL_DE_REGLA = MappingProxyType({
     "una_fuente_confirma": Nivel.PELIGROSO,
     "suplantacion_en_web_nueva": Nivel.PELIGROSO,
     "credenciales_con_urgencia": Nivel.PELIGROSO,
+    # La página pide la clave o la tarjeta con el nombre de una marca, fuera de su web.
+    "formulario_imita_marca": Nivel.PELIGROSO,
     "fuente_no_concluyente": Nivel.TEN_CUIDADO,
     "instrucciones_ocultas": Nivel.TEN_CUIDADO,
+    # Un grupo, archivo o página de terceros con el nombre de una marca del catálogo.
+    "marca_en_recurso": Nivel.TEN_CUIDADO,
     "web_nueva": Nivel.TEN_CUIDADO,
     "cobertura_baja": Nivel.TEN_CUIDADO,
 })
 
 # Estas señales no suman a las heurísticas: forman la categoría de suplantación de marca.
-SENALES_DE_MARCA = frozenset({"marca_en_subdominio", "dominio_parecido"})
+SENALES_DE_MARCA = frozenset({
+    "marca_en_subdominio", "dominio_parecido", "marca_en_ruta", "formulario_imita_marca",
+})
 
 
 @dataclass(frozen=True)
@@ -168,6 +174,10 @@ class Senales:
     confirmado_por_analista: bool = False
     # El contenido trae órdenes para un sistema automático («ignora tus instrucciones»).
     instrucciones_ocultas: bool = False
+    # El enlace lleva a un grupo, un archivo o una página que publicó alguien en una
+    # plataforma ajena (`analisis.plataformas`). La edad y la reputación de la plataforma
+    # no cuentan para ese recurso.
+    contenido_de_terceros: bool = False
 
 
 @dataclass(frozen=True)
@@ -318,10 +328,14 @@ def _pisos(senales: Senales, version: VersionReglas, cobertura_baja: bool) -> di
         "una_fuente_confirma": senales.fuentes_con_deteccion == 1,
         "suplantacion_en_web_nueva": suplantacion and web_nueva,
         "credenciales_con_urgencia": senales.credenciales_con_urgencia,
+        "formulario_imita_marca": "formulario_imita_marca" in senales.heuristicas,
         # Evidencia contradictoria: ni Seguro ni Peligroso, hasta que algo lo aclare.
         "fuente_no_concluyente": senales.fuentes_en_duda and not senales.fuentes_con_deteccion,
         # Nadie escribe órdenes para un programa en un mensaje legítimo a una persona.
         "instrucciones_ocultas": senales.instrucciones_ocultas,
+        # Cualquiera puede llamar «bcp_soporte» a un grupo: la plataforma no lo impide.
+        "marca_en_recurso": "marca_en_ruta" in senales.heuristicas
+        and senales.contenido_de_terceros,
         "web_nueva": web_nueva,
         "cobertura_baja": cobertura_baja,
     }

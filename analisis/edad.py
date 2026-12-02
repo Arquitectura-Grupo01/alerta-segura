@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from analisis.heuristicas import ACORTADORES
+from analisis.plataformas import ALOJAMIENTOS_COMPARTIDOS
 from core.net import PLAZO_TOTAL_SEGUNDOS, RESULTADO_OK, pedir_url
 from motor.riesgo import VERSION_INICIAL
 
@@ -22,29 +23,6 @@ VIGENCIA_REGISTRO_SEGUNDOS = 24 * 60 * 60
 ESPERA_TRAS_FALLO_SEGUNDOS = 10 * 60
 # Tiempo para la edad de todos los dominios de un análisis, registro de IANA incluido.
 PLAZO_RDAP_SEGUNDOS = 5
-
-# Webs que dan subdominios a cualquiera. La edad de netlify.app no dice nada de
-# estafa.netlify.app, que pudo crearse ayer.
-ALOJAMIENTOS_COMPARTIDOS = frozenset({
-    "000webhostapp.com",
-    "appspot.com",
-    "azurewebsites.net",
-    "blogspot.com",
-    "firebaseapp.com",
-    "github.io",
-    "glitch.me",
-    "godaddysites.com",
-    "herokuapp.com",
-    "netlify.app",
-    "onrender.com",
-    "pages.dev",
-    "vercel.app",
-    "web.app",
-    "webflow.io",
-    "weebly.com",
-    "wixsite.com",
-    "workers.dev",
-})
 
 # Segundos niveles que muchos países usan como sufijo, como en com.ar o co.uk. Nunca se
 # consultan solos: el RDAP de .ar da una fecha de registro para com.ar.

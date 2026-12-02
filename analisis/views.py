@@ -12,6 +12,7 @@ from analisis.orquestador import (
     analizar_enlace,
     detalles_de,
     estados_de,
+    recurso_de,
     senales_de,
 )
 from catalogo.models import CanalOficial
@@ -124,6 +125,11 @@ def resultado(request, publico):
     # o una página que no responde no reciben nivel (motor.estado).
     nivel = nivel_visible(analisis.estado, veredicto)
     recorrido = Recorrido(analisis.redirecciones, analisis.dominio_origen)
+    # Cómo terminó el intento de abrir el enlace y a qué plataforma lleva. Un análisis
+    # anterior a estos datos no los trae y se explica como antes.
+    contenido = analisis.contenido if isinstance(analisis.contenido, dict) else {}
+    acceso = contenido.get("acceso")
+    pagina = contenido.get("pagina")
     explicacion = explicar(
         veredicto,
         analisis.dominio,
@@ -132,6 +138,13 @@ def resultado(request, publico):
         detalles_de(analisis),
         modalidad=analisis.modalidad,
         marca=_marca(analisis.marca_suplantada),
+        estado=analisis.estado,
+        acceso=acceso if isinstance(acceso, str) else "",
+        recurso=recurso_de(contenido),
+        pagina=tuple(
+            codigo for codigo in (pagina if isinstance(pagina, list) else ())
+            if isinstance(codigo, str)
+        ),
     )
     segundos = (timezone.now() - analisis.fecha_analisis).total_seconds()
     contexto = {
