@@ -125,6 +125,18 @@ def test_rechaza_enlace_demasiado_largo():
         normalizar_url("https://ejemplo.com/" + "a" * 2048)
 
 
+def test_rechaza_un_dominio_de_mas_de_253_caracteres():
+    # No existe en el DNS y no cabe en Analisis.dominio: en PostgreSQL daba un error 500.
+    with pytest.raises(URLInvalida, match="nombre de la web"):
+        normalizar("a." * 1000 + "com")
+
+
+def test_acepta_un_dominio_de_253_caracteres():
+    dominio = ("a" * 62 + ".") * 3 + "b" * 61 + ".pe"
+    assert len(dominio) == 253
+    assert normalizar(dominio).dominio == dominio
+
+
 def test_rechaza_texto_que_no_es_cadena():
     with pytest.raises(URLInvalida):
         normalizar_url(None)

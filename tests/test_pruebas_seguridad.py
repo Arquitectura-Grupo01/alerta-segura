@@ -362,7 +362,8 @@ def consola_con_datos_hostiles(ingresar_consola):
         tipo_entrada=Analisis.Tipo.ENLACE, dominio="ejemplo.pe", nivel=Nivel.PELIGROSO, puntaje=80,
         cobertura=100, version_reglas=1, senales={"heuristicas": []},
         url="https://ejemplo.pe/?q=" + HTML_HOSTIL, marca_suplantada=HTML_HOSTIL,
-        modalidad=HTML_HOSTIL, reglas=[HTML_HOSTIL],
+        # modalidad es un código de 40 caracteres: PostgreSQL rechaza uno más largo.
+        modalidad=HTML_HOSTIL[:40], reglas=[HTML_HOSTIL],
     )
     SolicitudRevision.objects.create(dominio="ejemplo.pe", mensaje=HTML_HOSTIL)
     return ingresar_consola(cuenta), analisis
