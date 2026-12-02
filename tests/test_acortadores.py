@@ -38,7 +38,7 @@ from inteligencia.abuseipdb import AbuseIPDB
 from motor import estado as e
 from motor import reputacion
 from motor.estado import Estado
-from motor.explicacion import Recorrido, explicar
+from motor.explicacion import LLEVA_A, Recorrido, explicar
 from motor.riesgo import Nivel, Senales, calcular
 
 pytestmark = pytest.mark.django_db
@@ -511,4 +511,4 @@ def test_explicar_no_dice_que_el_acortador_esconde_un_destino_que_se_vio(edad):
     )
     texto = " ".join((explicacion.titular, *explicacion.motivos))
     assert OCULTA_EL_DESTINO not in texto
-    assert "viabcp.com" in texto
+    assert LLEVA_A.format(desde="bit.ly", dominio="www.viabcp.com") in explicacion.motivos
