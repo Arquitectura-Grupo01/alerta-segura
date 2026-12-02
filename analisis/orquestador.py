@@ -26,6 +26,7 @@ from analisis.heuristicas import (
     HEURISTICAS,
     contexto_de,
     detectar_senales,
+    es_acortador,
     marca_en_ruta,
     marca_en_usuario,
     marca_imitada,
@@ -130,7 +131,7 @@ def recurso_de(contenido: dict) -> RecursoAjeno | None:
 
 def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredicto, dict]:
     destino = seguir_enlace(enlace.url_con_parametros)
-    final = _enlace_final(destino.url)
+    final = _enlace_final(destino.url) or _destino_anunciado(destino, enlace)
     marcas = _dominios_oficiales()
     oficiales = tuple(marcas)
     vista = final or enlace
@@ -149,7 +150,14 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         encontradas = set(detectar_senales(enlace, oficiales))
         if final is not None:
             encontradas.update(detectar_senales(final, oficiales, pagina))
+    if final is not None and not es_acortador(final.dominio):
+        # Se sabe a qué web lleva: el acortador ya no esconde nada y el veredicto sale de
+        # esa web. El recorrido lo cuenta la explicación.
+        encontradas.discard("acortador")
     dominio = vista.dominio
+    # Sin destino a la vista, el acortador no es la web del enlace: su nombre, su servidor
+    # y su reputación son los de todos sus enlaces, legítimos o no.
+    acortado = es_acortador(dominio)
     imitado = (
         marca_imitada(dominio, oficiales)
         or marca_imitada(enlace.dominio, oficiales)
@@ -168,6 +176,8 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
     # A las fuentes va la dirección de destino sin parámetros de rastreo. En contenido de
     # terceros no se consulta la web: la fama de Telegram no es la del grupo.
     activas = fuentes_activas()
+    if acortado:
+        activas = [fuente for fuente in activas if not fuente.solo_por_host]
     web = dominio if es_web_propia(dominio) and not terceros else ""
     respuestas = consultar_fuentes(activas, vista.url, web=web)
     edad = edad_en_dias(_dominios_con_edad(enlace, recurso_enlace, final, recurso, terceros))
@@ -202,7 +212,7 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         fuentes_con_deteccion=resumen.confirmaciones,
         fuentes_en_duda=resumen.en_duda,
         confirmado_por_analista=reputacion.confirmado(
-            (enlace.url, final.url if final else ""), dominio
+            (enlace.url, final.url if final else ""), "" if acortado else dominio
         ),
         contenido_de_terceros=terceros,
     )
@@ -214,7 +224,7 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         # Un nombre que no lleva a ninguna web no tiene reputación que sumar.
         reputacion.registrar(
             vista.url, dominio, heuristicas, senales.marca, edad_registro,
-            solo_direccion=terceros,
+            solo_direccion=terceros or acortado,
         )
     redirecciones = destino.saltos if final is not None else None
     # Solo códigos: ni el nombre del grupo, ni el texto de la página, ni datos personales.
@@ -407,6 +417,18 @@ def _registrar(
         # El modelo lo borra por debajo de Peligroso. Sirve para agrupar campañas.
         patron_ruta=patron_de_ruta(enlace.ruta),
     )
+
+
+def _destino_anunciado(destino: Destino, enlace: EnlaceNormalizado) -> EnlaceNormalizado | None:
+    """La web a la que redirigía el enlace cuando esa web no respondió.
+
+    Se juzga como si la persona la hubiera pegado: su nombre, sus fuentes y su edad, sin
+    página que leer. None si no hubo redirección a otra web.
+    """
+    anunciado = _enlace_final(destino.intentada)
+    if anunciado is None or anunciado.dominio == enlace.dominio:
+        return None
+    return anunciado
 
 
 def _enlace_final(url: str) -> EnlaceNormalizado | None:

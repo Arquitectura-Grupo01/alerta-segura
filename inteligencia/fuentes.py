@@ -121,6 +121,9 @@ class Fuente:
 
     # True si `_consultar` recibe también la web, para dar su reputación.
     usa_web = False
+    # True si juzga solo el servidor y no la dirección. Con un acortador sin destino a la
+    # vista se omite: su servidor es el mismo para todos sus enlaces.
+    solo_por_host = False
 
     def disponible(self) -> bool:
         """False si la fuente no se puede usar, por ejemplo sin clave. Entonces se omite."""

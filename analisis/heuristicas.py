@@ -179,7 +179,17 @@ def _ip_alternativa(contexto: Contexto) -> bool:
 
 @heuristica("acortador")
 def _acortador(contexto: Contexto) -> bool:
-    return any(_pertenece(contexto.dominio, acortador) for acortador in ACORTADORES)
+    return es_acortador(contexto.dominio)
+
+
+def es_acortador(dominio: str) -> bool:
+    """True si `dominio` es un acortador de enlaces o un subdominio suyo.
+
+    Un acortador no es la web que abre el enlace: su nombre, su IP y su reputación no dicen
+    nada del destino, que puede ser una web legítima o una estafa.
+    """
+    dominio = _limpiar(dominio)
+    return any(_pertenece(dominio, acortador) for acortador in ACORTADORES)
 
 
 @heuristica("punycode")

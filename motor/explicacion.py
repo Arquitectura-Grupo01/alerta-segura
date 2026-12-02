@@ -113,7 +113,8 @@ MOTIVOS_SENAL = MappingProxyType({
     "Los bancos y las tiendas no usan direcciones así.",
     "ip_alternativa": "La dirección es un número escrito de una forma rara para esconder a "
     "dónde lleva.",
-    "acortador": "Es un enlace acortado. No deja ver a qué web lleva hasta que lo abres.",
+    # Solo aparece si no se pudo ver el destino: cuando se ve, lo cuenta LLEVA_A.
+    "acortador": "Es un enlace acortado y no pudimos ver a qué web lleva.",
     "punycode": "El nombre de la web usa letras especiales que pueden imitar a las normales.",
     "alfabetos_mezclados": "El nombre de la web mezcla letras de otros alfabetos que se ven "
     "iguales a las nuestras.",
@@ -318,6 +319,8 @@ NOTA_REDIRECCIONES = (
     "enlace nunca se abre en tu celular."
 )
 SIN_DESTINO = "No pudimos seguir el enlace"
+# Motivo cuando el enlace redirige a otra web, como un acortador: qué web se revisó.
+LLEVA_A = "El enlace pasa por {desde} y lleva a {dominio}. Esa es la web que revisamos."
 OCUPADO = "Estamos revisando muchos enlaces a la vez. Espera unos segundos y vuelve a intentarlo."
 
 AVISO = (
@@ -504,6 +507,8 @@ MOTIVO_DE_ACCESO = MappingProxyType({
     "decir que no exista.",
     acc.DESTINO_BLOQUEADO: "La dirección lleva a una red privada, y esas no las abrimos.",
     acc.DEMASIADAS_REDIRECCIONES: "El enlace salta por demasiadas webs antes de llegar.",
+    acc.ACORTADOR_SIN_DESTINO: "El acortador {dominio} mostró una página propia y no nos "
+    "dejó ver a qué web lleva el enlace.",
 })
 # Si el estado no dice más, como en un resultado guardado antes de saber el acceso.
 MOTIVO_DE_ESTADO = MappingProxyType({
@@ -643,6 +648,7 @@ DETALLE_ACCESO = MappingProxyType({
     acc.SIN_CONEXION: "No respondió",
     acc.DESTINO_BLOQUEADO: "Lleva a una red privada",
     acc.DEMASIADAS_REDIRECCIONES: "Demasiadas redirecciones",
+    acc.ACORTADOR_SIN_DESTINO: "El acortador no mostró el destino",
 })
 NOTA_ACCESO = "Lo que pasó cuando intentamos abrir la página, sin abrirla en tu celular."
 NOTA_PLATAFORMA = (
@@ -792,7 +798,8 @@ def explicar(
         acciones.insert(1, aviso.format(marca=marca.nombre))
     estado_visto = Estado(estado) if estado is not None else Estado.COMPLETO
     motivos = _motivos(
-        veredicto, dominio, fuentes, detalles, nombre_marca, donde=_donde(recurso)
+        veredicto, dominio, fuentes, detalles, nombre_marca, donde=_donde(recurso),
+        recorrido=recorrido,
     )
     if veredicto.nivel >= Nivel.TEN_CUIDADO and "envia_a_otra_web" in pagina and (
         {"pide_contrasena", "pide_tarjeta"} & set(pagina)
@@ -1262,6 +1269,7 @@ def _motivos(
     detalles: Mapping[str, dict] | None = None,
     marca: str = MARCA_SIN_NOMBRE,
     donde: str = RECURSO_SIN_NOMBRE[0],
+    recorrido: Recorrido | None = None,
 ) -> tuple[str, ...]:
     detalles = detalles or {}
     datos = {
@@ -1294,6 +1302,7 @@ def _motivos(
     else:
         candidatos = textos_senales + textos_reglas
     contar_edad = not EDAD_YA_CONTADA & set(del_nivel)
+    candidatos += _lleva_a(recorrido, dominio)
     candidatos += _lo_revisado(veredicto, datos, contar_edad, fuentes, detalles)
     motivos = _sin_repetir(candidatos)
 
@@ -1309,6 +1318,20 @@ def _motivos(
     if len(motivos) < MINIMO_MOTIVOS:
         motivos = _sin_repetir(motivos + list(RESPALDO[veredicto.nivel]))
     return tuple(motivos[:MAXIMO_MOTIVOS])
+
+
+def _lleva_a(recorrido: Recorrido | None, dominio: str) -> list[str]:
+    """A qué web lleva un enlace que redirige a otra, como el de un acortador.
+
+    Nada si no hubo redirección, si no se supo el destino o si solo cambió el subdominio,
+    como de example.com a www.example.com.
+    """
+    if recorrido is None or not recorrido.saltos or not recorrido.desde or not dominio:
+        return []
+    desde = recorrido.desde
+    if desde == dominio or dominio.endswith("." + desde) or desde.endswith("." + dominio):
+        return []
+    return [LLEVA_A.format(desde=desde, dominio=dominio)]
 
 
 def _sin_repetir(textos: list[str]) -> list[str]:

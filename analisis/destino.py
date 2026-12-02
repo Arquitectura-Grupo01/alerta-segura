@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import urldefrag, urljoin, urlsplit
 
+from analisis.heuristicas import es_acortador
 from core.net import (
     DNS_NO_EXISTE,
     DNS_SIN_DIRECCION,
@@ -42,6 +43,12 @@ RESULTADOS_CON_PAGINA = frozenset({RESULTADO_OK, RESULTADO_RESPUESTA_GRANDE})
 # Lo que se lee de la página final para revisarla. Un formulario de una página falsa está
 # muy por debajo de este tope.
 MAX_BYTES_HTML = 512 * 1024
+
+# Resultados en los que el destino tiene nombre, pero no respondió. Una red privada o un
+# bucle de redirecciones no se analizan como destino.
+RESULTADOS_CON_DESTINO_INTENTADO = frozenset({
+    RESULTADO_NO_RESUELVE, RESULTADO_TIEMPO_AGOTADO, RESULTADO_ERROR_DE_RED, RESULTADO_ERROR_TLS,
+})
 
 # Cómo terminó el intento cuando no llegó ninguna respuesta.
 ACCESO_POR_RESULTADO = {
@@ -83,6 +90,9 @@ class Destino:
     # HTML de la página final, solo con 200 y text/html, recortado a MAX_BYTES_HTML. Vive
     # en memoria mientras dura el análisis: no se compara, no se imprime y no se guarda.
     html: str = field(default="", repr=False, compare=False)
+    # Si no se pudo llegar, la última dirección que se intentó y que tiene nombre: después
+    # de un acortador es el destino que anunció. Vacía en los demás casos.
+    intentada: str = field(default="", compare=False)
 
     def __post_init__(self):
         if not self.acceso:
@@ -134,24 +144,45 @@ def seguir_enlace(url: str) -> Destino:
         )
         saltos += respuesta.saltos
         if respuesta.resultado not in RESULTADOS_CON_PAGINA:
+            con_nombre = respuesta.resultado in RESULTADOS_CON_DESTINO_INTENTADO
             return Destino(
                 respuesta.resultado,
                 saltos=saltos,
                 acceso=acceso_de(respuesta.resultado, motivo=respuesta.motivo),
+                intentada=respuesta.url_intentada if con_nombre else "",
             )
         siguiente = _url_del_refresco(respuesta)
         if siguiente is None:
-            return Destino(
-                respuesta.resultado,
-                url=respuesta.url_final,
-                saltos=saltos,
-                codigo_http=respuesta.codigo_http,
-                html=_html_de(respuesta),
-            )
+            return _final(respuesta, saltos)
         if saltos == MAX_REDIRECCIONES:
             return Destino(RESULTADO_DEMASIADAS_REDIRECCIONES, saltos=saltos)
         saltos += 1
         actual = siguiente
+
+
+def _final(respuesta, saltos: int) -> Destino:
+    """La página donde terminó el enlace.
+
+    Si quien responde sin redirigir es un acortador, su página es un aviso o una vista
+    previa y no el destino: no se lee, y el resultado dice que no se vio a dónde lleva.
+    Un error del acortador, como su 404, se informa como cualquier otro.
+    """
+    acceso = acceso_de(respuesta.resultado, respuesta.codigo_http)
+    if acceso == estado.ACCESIBLE and es_acortador(urlsplit(respuesta.url_final).hostname or ""):
+        return Destino(
+            respuesta.resultado,
+            url=respuesta.url_final,
+            saltos=saltos,
+            codigo_http=respuesta.codigo_http,
+            acceso=estado.ACORTADOR_SIN_DESTINO,
+        )
+    return Destino(
+        respuesta.resultado,
+        url=respuesta.url_final,
+        saltos=saltos,
+        codigo_http=respuesta.codigo_http,
+        html=_html_de(respuesta),
+    )
 
 
 def _html_de(respuesta) -> str:

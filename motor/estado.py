@@ -76,6 +76,9 @@ TIEMPO_AGOTADO = "tiempo_agotado"
 SIN_CONEXION = "sin_conexion"
 DESTINO_BLOQUEADO = "destino_bloqueado"
 DEMASIADAS_REDIRECCIONES = "demasiadas_redirecciones"
+# El acortador respondió con una página propia, como un aviso o una vista previa, en lugar
+# de mandar al destino. Esa página no es la web que abre el enlace.
+ACORTADOR_SIN_DESTINO = "acortador_sin_destino"
 
 ESTADO_DE_ACCESO = {
     ACCESIBLE: Estado.COMPLETO,
@@ -91,11 +94,14 @@ ESTADO_DE_ACCESO = {
     SIN_CONEXION: Estado.INACCESIBLE,
     DESTINO_BLOQUEADO: Estado.INACCESIBLE,
     DEMASIADAS_REDIRECCIONES: Estado.INACCESIBLE,
+    ACORTADOR_SIN_DESTINO: Estado.INACCESIBLE,
 }
 
 # Accesos que pueden cambiar en minutos. Su resultado no se guarda en la caché más que
 # unos minutos y el nombre no pasa a la reputación propia.
-ACCESOS_PASAJEROS = frozenset({DNS_TEMPORAL, TIEMPO_AGOTADO, SIN_CONEXION, ERROR_DEL_SERVIDOR})
+ACCESOS_PASAJEROS = frozenset({
+    DNS_TEMPORAL, TIEMPO_AGOTADO, SIN_CONEXION, ERROR_DEL_SERVIDOR, ACORTADOR_SIN_DESTINO,
+})
 
 
 def estado_de_enlace(acceso: str, *, contenido_de_terceros: bool, incompleto: bool) -> Estado:
