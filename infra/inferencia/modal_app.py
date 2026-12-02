@@ -5,6 +5,9 @@ Igual que el Caddyfile de esta carpeta, aquí solo pasa ese pedido, con el token
 cuerpo de 4 MB como máximo. Cualquier otro método, ruta o token recibe 404. Ollama escucha
 en 127.0.0.1 dentro del contenedor y nunca queda expuesto.
 
+La dirección pública es una puerta en CPU (`web`) que revisa el pedido. Solo uno válido
+despierta la GPU (`Inferencia`), así que un bot que recorre direcciones no gasta crédito.
+
 La GPU se cobra por segundo y el contenedor se apaga solo tras `APAGAR_TRAS_SEGUNDOS` sin
 pedidos. `max_containers=1` pone un tope al gasto: nunca hay dos GPU encendidas a la vez.
 
@@ -49,11 +52,13 @@ ENTORNO_OLLAMA = {
 
 app = modal.App("alerta-inferencia")
 volumen = modal.Volume.from_name("alerta-inferencia-modelos", create_if_missing=True)
+DEPENDENCIAS_WEB = ("fastapi[standard]>=0.115,<1", "httpx~=0.29")
 imagen = (
     modal.Image.from_registry(IMAGEN_OLLAMA, add_python="3.12")
     .entrypoint([])
-    .pip_install("fastapi[standard]>=0.115,<1", "httpx~=0.29")
+    .pip_install(*DEPENDENCIAS_WEB)
 )
+imagen_puerta = modal.Image.debian_slim(python_version="3.12").pip_install(*DEPENDENCIAS_WEB)
 
 
 @contextmanager
@@ -88,10 +93,22 @@ def descargar():
     volumen.commit()
 
 
-def crear_api(token: str, destino: str = OLLAMA_LOCAL):
-    """La API pública: solo POST /api/chat con el token exacto. Separada de Modal para
-    poder probarla contra un Ollama local."""
+async def reenviar_a_ollama(cuerpo: bytes, destino: str = OLLAMA_LOCAL):
+    """Manda el pedido a Ollama y devuelve código, contenido y tipo de la respuesta."""
     import httpx
+
+    plazo = httpx.Timeout(ESPERA_RESPUESTA_SEGUNDOS, connect=5)
+    async with httpx.AsyncClient(timeout=plazo) as cliente:
+        respuesta = await cliente.post(
+            f"{destino}/api/chat", content=cuerpo, headers={"Content-Type": "application/json"}
+        )
+    tipo = respuesta.headers.get("content-type", "application/json")
+    return respuesta.status_code, respuesta.content, tipo
+
+
+def crear_api(token: str, reenviar):
+    """La API pública: solo POST /api/chat con el token exacto. `reenviar(cuerpo)` lleva el
+    pedido al modelo. Separada de Modal para poder probarla contra un Ollama local."""
     from fastapi import FastAPI, Request, Response
 
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -114,18 +131,8 @@ def crear_api(token: str, destino: str = OLLAMA_LOCAL):
         cuerpo = await request.body()
         if len(cuerpo) > MAXIMO_CUERPO:
             return Response(status_code=413)
-        plazo = httpx.Timeout(ESPERA_RESPUESTA_SEGUNDOS, connect=5)
-        async with httpx.AsyncClient(timeout=plazo) as cliente:
-            respuesta = await cliente.post(
-                f"{destino}/api/chat",
-                content=cuerpo,
-                headers={"Content-Type": "application/json"},
-            )
-        return Response(
-            content=respuesta.content,
-            status_code=respuesta.status_code,
-            media_type=respuesta.headers.get("content-type", "application/json"),
-        )
+        codigo, contenido, tipo = await reenviar(cuerpo)
+        return Response(content=contenido, status_code=codigo, media_type=tipo)
 
     return api
 
@@ -134,7 +141,6 @@ def crear_api(token: str, destino: str = OLLAMA_LOCAL):
     image=imagen,
     gpu=GPU,
     volumes={RUTA_MODELOS: volumen},
-    secrets=[modal.Secret.from_name("alerta-inferencia")],
     scaledown_window=APAGAR_TRAS_SEGUNDOS,
     max_containers=1,
     timeout=180,
@@ -158,6 +164,23 @@ class Inferencia:
     def detener(self):
         self._ollama.__exit__(None, None, None)
 
-    @modal.asgi_app()
-    def web(self):
-        return crear_api(os.environ.get("TOKEN_INFERENCIA", ""))
+    @modal.method()
+    async def chat(self, cuerpo: bytes):
+        return await reenviar_a_ollama(cuerpo)
+
+
+@app.function(
+    image=imagen_puerta,
+    secrets=[modal.Secret.from_name("alerta-inferencia")],
+    max_containers=1,
+    timeout=180,
+)
+@modal.concurrent(max_inputs=20)
+@modal.asgi_app()
+def web():
+    """La puerta pública, en CPU. Solo un pedido válido llega a la GPU."""
+
+    async def a_la_gpu(cuerpo: bytes):
+        return await Inferencia().chat.remote.aio(cuerpo)
+
+    return crear_api(os.environ.get("TOKEN_INFERENCIA", ""), a_la_gpu)
