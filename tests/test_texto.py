@@ -536,3 +536,15 @@ def test_una_marca_que_pide_un_pago_con_un_enlace_ajeno_es_suplantacion_con_pedi
 ])
 def test_no_es_suplantacion_con_pedido_sin_las_tres_cosas(texto):
     assert not analizar_texto(texto, MARCAS_CON_MIBANCO).suplantacion_con_pedido
+
+
+
+@pytest.mark.parametrize("texto", [
+    "Mamá, se me malogró el celular, este es mi nuevo número. Necesito que me yapees 200 "
+    "soles urgente, después te explico.",
+    "Hola tía, soy Carlos. ¿Me depositas 300 soles hoy mismo? Es urgente.",
+])
+def test_el_pedido_de_dinero_dicho_a_una_persona_cuenta_como_pago(texto):
+    resultado = analizar_texto(texto, MARCAS)
+    assert "pago" in resultado.categorias
+    assert resultado.credenciales_con_urgencia

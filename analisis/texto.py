@@ -437,7 +437,9 @@ _VERBOS_DE_DINERO = (
     r"paga|pague|pagar|pagando|paguen|pagues|pagame|paganos|deposita|deposite|depositar"
     r"|depositando|depositame|depositanos|depositen|transfiere|transfiera|transferir"
     r"|transfiriendo|transfiereme|transfierenos|yapea|yapee|yapear|yapeame|yapeanos"
-    r"|yapeen|plinea|plinee|plinear|plineame|plineanos|abona|abone|abonar|abonando|abonen",
+    r"|yapeen|plinea|plinee|plinear|plineame|plineanos|abona|abone|abonar|abonando|abonen"
+    # «Necesito que me yapees», «¿me depositas hoy?»: el pedido dicho a una persona.
+    r"|yapees|yapeas|plinees|plineas|deposites|depositas|transfieras|transfieres|abones",
 )
 _VERBOS_DE_ENTREGA = (
     r"envia|envie|enviar|enviame|envianos|manda|mande|mandar|mandame|mandanos|devuelve"
