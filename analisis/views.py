@@ -12,6 +12,7 @@ from analisis.orquestador import (
     analizar_enlace,
     detalles_de,
     estados_de,
+    oficial_de,
     recurso_de,
     senales_de,
 )
@@ -141,6 +142,7 @@ def resultado(request, publico):
         estado=analisis.estado,
         acceso=acceso if isinstance(acceso, str) else "",
         recurso=recurso_de(contenido),
+        oficial=oficial_de(contenido),
         pagina=tuple(
             codigo for codigo in (pagina if isinstance(pagina, list) else ())
             if isinstance(codigo, str)

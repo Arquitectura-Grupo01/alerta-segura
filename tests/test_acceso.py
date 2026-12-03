@@ -436,7 +436,7 @@ def test_un_nombre_sin_direccion_no_tiene_una_web_funcionando(client, monkeypatc
     [
         (404, Estado.NO_DISPONIBLE, e.PAGINA_NO_ENCONTRADA, "Es el error 404."),
         (410, Estado.NO_DISPONIBLE, e.PAGINA_ELIMINADA, "esa página fue retirada"),
-        (403, Estado.INACCESIBLE, e.ACCESO_RESTRINGIDO, "La web no nos dejó ver la página."),
+        (403, Estado.INACCESIBLE, e.ACCESO_RESTRINGIDO, "La web no dejó entrar a nuestro servidor"),
         (500, Estado.INACCESIBLE, e.ERROR_DEL_SERVIDOR, "un error de su servidor"),
     ],
 )
@@ -523,6 +523,7 @@ def test_una_web_que_abre_tiene_estado_completo_y_nivel(client, monkeypatch):
     assert analisis.nivel == Nivel.TEN_CUIDADO
     assert analisis.contenido == {
         "acceso": "accesible", "codigo_http": 200, "plataforma": "", "recurso": "", "pagina": [],
+        "oficial": "",
     }
 
 

@@ -27,6 +27,7 @@ from analisis.heuristicas import (
     contexto_de,
     detectar_senales,
     es_acortador,
+    es_oficial,
     marca_en_ruta,
     marca_en_usuario,
     marca_imitada,
@@ -234,11 +235,13 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         "plataforma": recurso.clave if recurso else "",
         "recurso": recurso.tipo if recurso else "",
         "pagina": list(pagina.codigos) if pagina else [],
+        # La marca del catálogo cuya web oficial es el destino. Es un nombre público.
+        "oficial": _marca_oficial(dominio, marcas),
     }
     explicacion = explicar(
         veredicto, dominio, Recorrido(redirecciones, dominio_origen), estados_de(fuentes),
         estado=estado, acceso=destino.acceso, recurso=recurso_de(contenido),
-        pagina=tuple(contenido["pagina"]),
+        pagina=tuple(contenido["pagina"]), oficial=oficial_de(contenido),
     )
     fecha = timezone.now()
     # Lo que contó cada fuente va aparte, a la caché técnica: dura un día y nunca llega
@@ -314,6 +317,22 @@ def _dominios_con_edad(
     if final is not None and not (terceros and recurso_final and recurso_final.de_terceros):
         dominios.append(final.dominio)
     return dominios
+
+
+def _marca_oficial(dominio: str, marcas: dict[str, str]) -> str:
+    """La marca cuya web oficial es `dominio` o la contiene como subdominio. Vacío si ninguna."""
+    for oficial, marca in marcas.items():
+        if es_oficial(dominio, (oficial,)):
+            return marca
+    return ""
+
+
+def oficial_de(contenido: dict) -> str:
+    """La marca de la web oficial guardada en `Analisis.contenido`, como la pide la explicación."""
+    if not isinstance(contenido, dict):
+        return ""
+    oficial = contenido.get("oficial")
+    return oficial if isinstance(oficial, str) else ""
 
 
 def _dominios_oficiales() -> dict[str, str]:

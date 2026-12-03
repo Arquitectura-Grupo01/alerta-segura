@@ -162,7 +162,7 @@ def test_una_pagina_que_no_esta(acceso, texto):
         (e.ERROR_TLS, "certificado de seguridad", "Certificado no válido"),
         (e.TIEMPO_AGOTADO, "tardó demasiado", "Sin acceso a la página"),
         (e.SIN_CONEXION, "rechazó la conexión", "Sin acceso a la página"),
-        (e.ACCESO_RESTRINGIDO, "no nos dejó ver", "Acceso restringido"),
+        (e.ACCESO_RESTRINGIDO, "no dejó entrar a nuestro servidor", "Acceso restringido"),
         (e.ERROR_DEL_SERVIDOR, "error de su servidor", "Sin acceso a la página"),
     ],
 )

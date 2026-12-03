@@ -500,8 +500,8 @@ MOTIVO_DE_ACCESO = MappingProxyType({
     "avisaría.",
     acc.TIEMPO_AGOTADO: "La web tardó demasiado en responder.",
     acc.SIN_CONEXION: "La web rechazó la conexión o no respondió.",
-    acc.ACCESO_RESTRINGIDO: "La web no nos dejó ver la página. Pide una cuenta o un permiso "
-    "para entrar.",
+    acc.ACCESO_RESTRINGIDO: "La web no dejó entrar a nuestro servidor, así que no pudimos ver "
+    "la página.",
     acc.ERROR_DEL_SERVIDOR: "La web respondió con un error de su servidor.",
     acc.DNS_TEMPORAL: "Hubo una falla pasajera al buscar el nombre de la web. Eso no quiere "
     "decir que no exista.",
@@ -608,6 +608,20 @@ ACCIONES_DE_TERCEROS = MappingProxyType({
 # Sin nivel bastan dos acciones: la explicación debe leerse de un vistazo.
 MAXIMO_ACCIONES_SIN_NIVEL = 2
 # Una acción más, primero, cuando el acceso o el recurso la piden.
+# Una web oficial del catálogo que no dejó entrar a nuestro servidor, como suelen hacer los
+# bancos con las visitas automáticas. Sin ver la página no hay nivel, pero tampoco se la
+# presenta como una web cualquiera. Un certificado inválido o una red privada no entran.
+ACCESOS_OFICIAL_SIN_REVISAR = frozenset({
+    acc.ACCESO_RESTRINGIDO, acc.TIEMPO_AGOTADO, acc.SIN_CONEXION, acc.ERROR_DEL_SERVIDOR,
+})
+ETIQUETA_OFICIAL_SIN_REVISAR = "Web oficial sin revisar"
+WEB_OFICIAL = "Lleva a {dominio}, la web oficial de {marca} según nuestro catálogo."
+OFICIAL_NO_DEJA_ENTRAR = (
+    "{marca} no deja entrar a nuestro servidor, así que no pudimos revisar la página."
+)
+ACCION_OFICIAL_SIN_REVISAR = (
+    "Para entrar, escribe tú mismo {dominio} en tu navegador o abre la app de {marca}."
+)
 ACCION_POR_ACCESO = MappingProxyType({
     acc.ERROR_TLS: "Si tu navegador te avisa, no sigas.",
 })
@@ -750,6 +764,7 @@ def explicar(
     acceso: str = "",
     recurso: RecursoAjeno | None = None,
     pagina: tuple[str, ...] = (),
+    oficial: str = "",
 ) -> Explicacion:
     """Arma la explicación de un veredicto.
 
@@ -765,7 +780,8 @@ def explicar(
     `estado` es el de `motor.estado`; sin él, todo resultado tiene nivel, como antes de
     existir los estados. `acceso` dice cómo terminó el intento de abrir el enlace, con
     los códigos de `motor.estado`; `recurso`, el grupo o archivo de terceros que abre, y
-    `pagina`, los códigos de `analisis.pagina` de lo que se vio en ella.
+    `pagina`, los códigos de `analisis.pagina` de lo que se vio en ella. `oficial` es la
+    marca del catálogo cuya web oficial es `dominio`, si la tiene.
     """
     detalles = detalles or {}
     nivel = veredicto.nivel if estado is None else nivel_visible(estado, veredicto)
@@ -780,6 +796,7 @@ def explicar(
     if nivel is None:
         return _explicar_sin_nivel(
             veredicto, dominio, Estado(estado), acceso, recurso, fuentes, detalles,
+            oficial=oficial,
             senales=senales,
             detalle=detalle,
             calculo=_calculo(veredicto),
@@ -833,6 +850,7 @@ def _explicar_sin_nivel(
     fuentes: tuple[tuple[str, str], ...],
     detalles: Mapping[str, dict],
     *,
+    oficial: str = "",
     senales: tuple[tuple[str, str], ...],
     detalle: tuple[tuple[str, str, str], ...],
     calculo: tuple[tuple[str, str, str], ...],
@@ -857,9 +875,15 @@ def _explicar_sin_nivel(
         )
         if extra:
             acciones.insert(0, extra)
+    oficial = oficial if _oficial_sin_revisar(estado, acceso, recurso) else ""
+    if oficial:
+        etiqueta = ETIQUETA_OFICIAL_SIN_REVISAR
+        acciones = [ACCION_OFICIAL_SIN_REVISAR.format(dominio=dominio, marca=oficial)]
     return Explicacion(
         titular=_titular_sin_nivel(estado, recurso),
-        motivos=_motivos_sin_nivel(veredicto, dominio, estado, acceso, recurso, fuentes, detalles),
+        motivos=_motivos_sin_nivel(
+            veredicto, dominio, estado, acceso, recurso, fuentes, detalles, oficial=oficial
+        ),
         acciones=tuple(_sin_repetir(acciones)[:MAXIMO_ACCIONES_SIN_NIVEL]),
         aclaracion=None,
         etiqueta=etiqueta,
@@ -892,6 +916,8 @@ def _motivos_sin_nivel(
     recurso: RecursoAjeno | None,
     fuentes: tuple[tuple[str, str], ...],
     detalles: Mapping[str, dict],
+    *,
+    oficial: str = "",
 ) -> tuple[str, ...]:
     """Primero qué pasó; después lo que sí se comprobó, si sirve para decidir.
 
@@ -904,6 +930,13 @@ def _motivos_sin_nivel(
         if recurso.tipo in QUIEN_PUBLICA:
             principales.append(QUIEN_PUBLICA[recurso.tipo])
         return tuple(principales)
+    elif oficial:
+        no_entro = (
+            OFICIAL_NO_DEJA_ENTRAR.format(marca=oficial)
+            if acceso == acc.ACCESO_RESTRINGIDO
+            else MOTIVO_DE_ACCESO[acceso].format(dominio=dominio)
+        )
+        principales = [WEB_OFICIAL.format(dominio=dominio, marca=oficial), no_entro]
     else:
         texto = MOTIVO_DE_ACCESO.get(acceso) or MOTIVO_DE_ESTADO.get(
             estado, MOTIVO_DE_ESTADO[Estado.INACCESIBLE]
@@ -926,6 +959,15 @@ def _motivos_sin_nivel(
     # Un solo dato comprobado basta: sin nivel, la explicación debe leerse de un vistazo.
     elegidos = _sin_repetir(principales) + [t for t in revisado if t not in principales][:1]
     return tuple(elegidos[:MAXIMO_MOTIVOS_SIN_NIVEL])
+
+
+def _oficial_sin_revisar(estado: Estado, acceso: str, recurso: RecursoAjeno | None) -> bool:
+    """La web oficial no dejó entrar a nuestro servidor o no respondió, y no es de terceros."""
+    return (
+        estado == Estado.INACCESIBLE
+        and recurso is None
+        and acceso in ACCESOS_OFICIAL_SIN_REVISAR
+    )
 
 
 def _nombre_recurso(recurso: RecursoAjeno | None) -> tuple[str, str, str]:
