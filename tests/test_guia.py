@@ -142,7 +142,9 @@ def html(client):
 
 def _visible(pagina):
     """El texto de la página sin scripts, comentarios de plantilla ni etiquetas."""
-    sin_scripts = re.sub(r"<script\b[^>]*>.*?</script>", " ", pagina, flags=re.S)
+    sin_scripts = re.sub(
+        r"<script\b[^>]*>.*?</script\b[^>]*>", " ", pagina, flags=re.S | re.IGNORECASE
+    )
     return html_lib.unescape(re.sub(r"<[^>]+>", " ", sin_scripts))
 
 
