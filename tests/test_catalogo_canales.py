@@ -300,7 +300,15 @@ def test_el_archivo_del_catalogo_esta_bien_armado_y_cubre_las_prioritarias():
             assert canal["fuente"].startswith("https://")
     bancos = [m for m in datos["marcas"]
               if m["tipo"] == "banco" and m["supervision"] == "supervisada"]
-    assert len(bancos) == 20
+    # Los 20 del FSD más el Banco de la Nación, que figura en la página de la SBS.
+    assert len(bancos) == 21
+    assert por_clave["banco-de-la-nacion"]["fuente_registro"].startswith("https://www.sbs.gob.pe/")
+    # Lo copiado a mano de la SBS queda marcado como manual y como atención, no como bloqueo.
+    de_la_sbs = [c for m in datos["marcas"] for c in m.get("canales", [])
+                 if c["fuente"].startswith("https://www.sbs.gob.pe/")]
+    assert de_la_sbs and {(c["metodo"], c["finalidad"]) for c in de_la_sbs} == {
+        ("manual", "soporte")
+    }
 
 
 def test_el_archivo_no_trae_correos_ni_canales_salientes():

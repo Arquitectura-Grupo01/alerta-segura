@@ -188,7 +188,7 @@
    "clave": "banco-de-la-nacion",
    "nombre": "Banco de la Nación",
    "tipo": "banco",
-   "supervision": "no_verificada",
+   "supervision": "supervisada",
    "dominios": [
     {
      "dominio": "bn.com.pe",
@@ -234,7 +234,9 @@
      "metodo": "lectura"
     }
    ],
-   "nota": "Banco del Estado. No es miembro del FSD y el directorio de la SBS no se pudo leer: su supervisión queda sin verificar en este catálogo."
+   "nota": "Banco del Estado. No es miembro del FSD; figura entre los bancos de la página «Contáctate con la empresa» de la SBS, que el equipo copió a mano el 2026-12-03.",
+   "fuente_registro": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+   "fecha_registro": "2026-12-03"
   },
   {
    "clave": "yape",
@@ -370,7 +372,8 @@
      "disponibilidad": "24 horas, los 365 días del año",
      "metodo": "lectura"
     }
-   ]
+   ],
+   "nota": "La SBS publica 625-3300 para personas en Lima, y su propia web, leída el 2026-12-03, (01) 6319000. No se carga el de la SBS hasta saber cuál está vigente."
   },
   {
    "clave": "mibanco",
@@ -421,7 +424,29 @@
      "fuente": "https://www.bancofalabella.pe/"
     }
    ],
-   "nota": "El FSD enlaza a www.bancofalabella.com. El dominio .pe se leyó en su propia web; falta confirmar la relación entre los dos. Su botón «Bloquear mi tarjeta» lleva a un WhatsApp sin número visible: no se carga."
+   "nota": "El FSD enlaza a www.bancofalabella.com. El dominio .pe se leyó en su propia web; falta confirmar la relación entre los dos. Su botón «Bloquear mi tarjeta» lleva a un WhatsApp sin número visible: no se carga. La SBS publica además «606 000» para Piura, Chiclayo, Arequipa, Trujillo y Cajamarca: no se carga porque le falta el código de la ciudad.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 615-4300",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Lima"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0800-40-240",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Ica y Huancayo"
+    }
+   ]
   },
   {
    "clave": "banco-ripley",
@@ -481,6 +506,16 @@
      "fecha": "2026-12-03",
      "etiqueta": "Contáctanos",
      "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0801-00-222",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Provincias"
     }
    ]
   },
@@ -518,6 +553,15 @@
      "etiqueta": "Atención",
      "disponibilidad": "Lunes a viernes de 8 a.m. a 7 p.m. y sábado de 9 a.m. a 6 p.m.",
      "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0800-53-298",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
     }
    ]
   },
@@ -534,7 +578,37 @@
      "fuente": "https://fsd.org.pe/miembros/"
     }
    ],
-   "nota": "La web bloquea la lectura automática (403): canales pendientes."
+   "nota": "Su web bloquea la lectura automática (403). Los teléfonos salen de la página de la SBS, copiada a mano por el equipo el 2026-12-03.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 616-3000",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 616-4722",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0801-00-088",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Provincias"
+    }
+   ]
   },
   {
    "clave": "banco-santander",
@@ -549,7 +623,18 @@
      "fuente": "https://fsd.org.pe/miembros/"
     }
    ],
-   "nota": "La portada no muestra teléfonos de atención: canales pendientes."
+   "nota": "La portada no muestra teléfonos de atención. El teléfono sale de la página de la SBS, copiada a mano por el equipo el 2026-12-03.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 215-8100",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    }
+   ]
   },
   {
    "clave": "santander-consumer",
@@ -564,7 +649,29 @@
      "fuente": "https://fsd.org.pe/miembros/"
     }
    ],
-   "nota": "Canales pendientes."
+   "nota": "Los teléfonos salen de la página de la SBS, copiada a mano por el equipo el 2026-12-03. El correo que publica ahí es de crediscotia.com.pe: confirmar que los números sigan vigentes.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 211-9000",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Lima"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0801-19-000",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "alcance": "Provincias"
+    }
+   ]
   },
   {
    "clave": "compartamos",
@@ -588,6 +695,15 @@
      "fecha": "2026-12-03",
      "etiqueta": "Central",
      "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(054) 380606",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
     }
    ],
    "nota": "El nombre principal del dominio es una palabra común. Antes de aprobarlo, revisar que la señal «marca en la ruta» no marque textos cotidianos."
@@ -619,6 +735,24 @@
      "etiqueta": "Atención al cliente",
      "disponibilidad": "Lunes a viernes de 9:00 a.m. a 7:00 p.m.",
      "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(074) 236270",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(074) 236633",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
     }
    ],
    "nota": "efectiva.com.pe, la web que enlaza el FSD, redirige a efectibank.pe."
@@ -645,6 +779,34 @@
      "fecha": "2026-12-03",
      "etiqueta": "Contáctanos",
      "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 513-6000",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 513-6001",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0800-00-222",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual",
+     "restricciones": "Línea gratuita."
     }
    ],
    "nota": "Banco de Comercio."
@@ -662,7 +824,18 @@
      "fuente": "https://fsd.org.pe/miembros/"
     }
    ],
-   "nota": "Canales pendientes."
+   "nota": "El teléfono sale de la página de la SBS, copiada a mano por el equipo el 2026-12-03.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 631-6800",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    }
+   ]
   },
   {
    "clave": "bank-of-china",
@@ -704,7 +877,18 @@
      "fuente": "https://fsd.org.pe/miembros/"
     }
    ],
-   "nota": "Banco corporativo. Su web peruana es una sección de citibank.com. Canales pendientes."
+   "nota": "Banco corporativo. Su web peruana es una sección de citibank.com. El teléfono sale de la página de la SBS, copiada a mano por el equipo el 2026-12-03.",
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 215-2080",
+     "finalidad": "soporte",
+     "fuente": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al usuario registrada en la SBS",
+     "metodo": "manual"
+    }
+   ]
   },
   {
    "clave": "banco-bci",
@@ -1286,5 +1470,11 @@
    ],
    "nota": "Canales pendientes."
   }
- ]
+ ],
+ "registro_sbs": {
+  "nombre": "SBS: Contáctate con la empresa (bancos)",
+  "url": "https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B",
+  "copiado": "2026-12-03",
+  "nota": "El sitio de la SBS rechaza la lectura automática. El equipo copió la página a mano. Se cargan solo los teléfonos de atención; los correos no. Agrobanco y COFIDE figuran como bancos supervisados pero no se agregan: no atienden a personas por estos canales y su web no está verificada."
+ }
 }

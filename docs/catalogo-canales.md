@@ -23,9 +23,9 @@ El campo `metodo` dice cómo se comprobó: `lectura` si la página se leyó desd
 
 El universo de bancos, financieras y cajas sale del directorio de entidades miembro del Fondo de Seguro de Depósitos, <https://fsd.org.pe/miembros/>: 20 bancos, 5 financieras, 11 cajas municipales y 5 cajas rurales autorizadas por la SBS a captar depósitos. Esas marcas llevan `supervision = supervisada` con esa fuente.
 
-El directorio de la SBS no se pudo leer: su sitio exige un navegador y rechaza la lectura automática. Por eso el Banco de la Nación, que no es miembro del FSD, y las billeteras y fintechs quedan con `supervision = no_verificada`. Que una fintech funcione en el Perú no la vuelve supervisada.
+El sitio de la SBS rechaza la lectura automática. El equipo copió a mano, el 2026-12-03, su página de contacto de bancos, «Contáctate con la empresa» (<https://www.sbs.gob.pe/app/sadel/Paginas/ContactateEmpresa.aspx?tipo=B>), y su directorio de bancos. El Banco de la Nación figura en los dos, así que pasa a `supervision = supervisada` con la SBS como fuente. Las billeteras y fintechs siguen con `supervision = no_verificada`: que una fintech funcione en el Perú no la vuelve supervisada.
 
-Tres dominios son palabras comunes (`confianza.pe`, `surgir.com.pe`, `compartamos.com.pe`). Antes de aprobarlos hay que comprobar que la señal de marca en la ruta no marque textos cotidianos.
+Cuatro dominios son palabras comunes: `confianza.pe`, `surgir.com.pe`, `compartamos.com.pe` y `efectiva.com.pe`. Aprobar un dominio vuelve su nombre principal una marca para la señal «marca en la ruta», que cuenta como imitación y no deja salir Seguro: con `confianza.pe` aprobado, una dirección como `/la-confianza-del-consumidor/` saldría como imitación de Financiera Confianza. Quedan pendientes hasta que el equipo lo decida o el motor tenga una excepción para palabras comunes. En la base local, `claro.com.pe` ya estaba aprobado desde antes y tiene el mismo problema.
 
 ## Entidades prioritarias
 
@@ -78,12 +78,40 @@ Notas de las prioritarias:
 
 Los horarios solo figuran cuando la fuente los dice; están en el archivo y la guía los muestra junto al número.
 
+## Teléfonos de atención publicados por la SBS
+
+Copiados a mano por el equipo el 2026-12-03 de la página «Contáctate con la empresa» de la SBS. Se cargan como atención (`finalidad = soporte`) y `metodo = manual`. Los correos no se cargan.
+
+| Entidad | Teléfonos nuevos |
+|---|---|
+| Alfin Banco | 0800-53-298 |
+| Bancom | (01) 513-6000, (01) 513-6001 y 0800-00-222, gratuita |
+| Banco Efectiva | (074) 236270 y (074) 236633 |
+| Banco Falabella | (01) 615-4300 en Lima y 0800-40-240 en Ica y Huancayo |
+| Banco GNB | (01) 616-3000, (01) 616-4722 y 0801-00-088 en provincias |
+| Banco Pichincha | 0801-00-222 en provincias |
+| Banco Santander Perú | (01) 215-8100 |
+| Citibank del Perú | (01) 215-2080 |
+| Compartamos Banco | (054) 380606 |
+| ICBC Peru Bank | (01) 631-6800 |
+| Santander Consumer | (01) 211-9000 en Lima y 0801-19-000 en provincias |
+
+La misma página confirma números que ya estaban: BCP (01) 311-9898, BBVA (01) 595-0000, Interbank (01) 311-9000 y 0801-00-802, Scotiabank (01) 311-6000 y 0801-1-6000, Banco de la Nación (01) 440 5305, (01) 442 4470 y 0800-10-700, Mibanco (01) 319-9999, Banco Ripley (01) 611-5757, Banco Pichincha (01) 612-2222 y Alfin Banco 613 0004.
+
+No se cargan:
+
+- BanBif: la SBS publica 625-3300 para personas en Lima y su web, leída el mismo día, (01) 6319000. Hasta saber cuál está vigente queda el de su web.
+- Banco Falabella «606 000» para Piura, Chiclayo, Arequipa, Trujillo y Cajamarca: le falta el código de la ciudad.
+- Agrobanco y COFIDE: figuran como bancos, pero no atienden a personas por estos canales y su web no está verificada.
+- En Santander Consumer, el correo que publica la SBS es de crediscotia.com.pe: conviene confirmar que sus números sigan vigentes.
+
 ## Pendientes
 
 Con dominio y sin canales, porque la fuente no se pudo leer o no muestra un número:
 
-- Banco GNB, InFinance XP (tarjeta Oh!) y Caja Metropolitana: su web responde 403 a la lectura automática.
-- Banco Santander Perú, Santander Consumer, ICBC Peru Bank, Citibank del Perú, Caja Cusco, Caja Paita, Caja Piura, Caja Los Andes, Caja Incasur y Financiera Surgir: falta encontrar la página oficial con el canal.
+- InFinance XP (tarjeta Oh!) y Caja Metropolitana: su web responde 403 a la lectura automática.
+- Caja Cusco, Caja Paita, Caja Piura, Caja Los Andes, Caja Incasur y Financiera Surgir: falta encontrar la página oficial con el canal.
+- Banco GNB, Banco Santander Perú, Santander Consumer, ICBC Peru Bank y Citibank del Perú tienen ya los teléfonos de atención de la SBS, pero no un canal de bloqueo o de fraude.
 - Caja Arequipa: el bloqueo está en un PDF de su web que no se revisó.
 - Caja Trujillo: su página de bloqueo respondió con error.
 - Banco Falabella: el FSD enlaza a bancofalabella.com y su web usa bancofalabella.pe; falta confirmar la relación. Su botón de bloqueo abre un WhatsApp sin número visible.
@@ -94,5 +122,5 @@ Sin canal, la guía no inventa uno: indica el número del reverso de la tarjeta 
 
 ## Estado en los ambientes
 
-- En la base local de desarrollo, la carga del 2026-12-03 dejó 37 marcas nuevas, 37 dominios y 50 canales **pendientes**, firmados por la cuenta local de revisión. Falta que otro administrador los apruebe con su TOTP.
+- En la base local de desarrollo, la carga del 2026-12-03 dejó 37 marcas nuevas, 37 dominios y 68 canales **pendientes**, firmados por la cuenta local de revisión. Falta que otro administrador los apruebe con su TOTP. Los canales de Financiera Confianza y el (01) 313 5000 de Compartamos solo se pueden aprobar si antes se aprueba su dominio de palabra común.
 - En Dev y Prod no se cargó nada. La carga necesita una cuenta administradora para firmar y otra persona para aprobar.
