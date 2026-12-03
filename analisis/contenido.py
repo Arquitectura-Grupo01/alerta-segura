@@ -41,7 +41,7 @@ from analisis.huella import simhash
 from analisis.imagen import preparar
 from analisis.models import Analisis
 from analisis.normalizacion import URLInvalida, normalizar
-from analisis.orquestador import Ocupado, analizar_enlace, recurso_de
+from analisis.orquestador import Ocupado, analizar_enlace, oficial_de, recurso_de
 from analisis.texto import PUNTAJE_MARCA, ResultadoTexto, analizar_texto, extraer_enlaces
 from catalogo.models import DominioOficial
 from core.enmascarado import enmascarar
@@ -395,6 +395,8 @@ def contenido_para_explicar(analisis: Analisis) -> Contenido:
             EnlaceVisto(
                 hijo.dominio, _nivel_del_enlace(hijo), hijo.estado, hijo.marca_suplantada,
                 recurso_de(hijo.contenido),
+                oficial=oficial_de(hijo.contenido),
+                acceso=str((hijo.contenido or {}).get("acceso") or ""),
             )
             for hijo in analisis.enlaces.all()
         ),

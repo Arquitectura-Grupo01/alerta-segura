@@ -14,14 +14,20 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
+from motor import estado as acc
 from motor.estado import Estado
 from motor.explicacion import (
+    ACCESOS_OFICIAL_SIN_REVISAR,
+    ACCION_OFICIAL_SIN_REVISAR,
+    ETIQUETA_OFICIAL_SIN_REVISAR,
     ETIQUETA_TERCEROS,
     MAXIMO_MOTIVOS,
     MINIMO_MOTIVOS,
     MOTIVOS_REGLA,
     NOMBRE_RECURSO,
+    OFICIAL_NO_DEJA_ENTRAR,
     REPUTACION_NO_GARANTIZA,
+    WEB_OFICIAL,
     RecursoAjeno,
 )
 from motor.modalidades import POR_CLAVE
@@ -292,6 +298,9 @@ class EnlaceVisto:
     marca: str = ""
     # Lo que abre en una plataforma conocida, si lo publicó un tercero.
     recurso: RecursoAjeno | None = None
+    # La marca del catálogo cuya web oficial es `dominio`, y cómo terminó el intento de abrirla.
+    oficial: str = ""
+    acceso: str = ""
 
 
 @dataclass(frozen=True)
@@ -367,6 +376,21 @@ def explicar_contenido(
     )
 
 
+def _oficial_sin_revisar(contenido: Contenido) -> EnlaceVisto | None:
+    """El único enlace del contenido, si es una web oficial que no dejó entrar o no respondió."""
+    if len(contenido.enlaces) != 1:
+        return None
+    enlace = contenido.enlaces[0]
+    if (
+        enlace.oficial
+        and enlace.recurso is None
+        and enlace.estado == Estado.INACCESIBLE
+        and enlace.acceso in ACCESOS_OFICIAL_SIN_REVISAR
+    ):
+        return enlace
+    return None
+
+
 def _sin_nivel(contenido: Contenido, estado: Estado) -> ExplicacionContenido:
     """Explicación corta de un contenido sin nivel: qué pasó y qué puede hacer la persona."""
     tipo = contenido.tipo
@@ -416,6 +440,24 @@ def _sin_nivel(contenido: Contenido, estado: Estado) -> ExplicacionContenido:
         acciones = [ACCION_ENLACE_SIN_NIVEL]
         if clave is Estado.INACCESIBLE:
             acciones.append(ACCION_REINTENTAR)
+        oficial = _oficial_sin_revisar(contenido) if clave is Estado.INACCESIBLE else None
+        if oficial is not None:
+            # La web oficial de una marca que no deja entrar a nuestro servidor: se dice cuál
+            # es, sin dar nivel, y reintentar no sirve.
+            etiqueta = ETIQUETA_OFICIAL_SIN_REVISAR
+            no_entro = (
+                OFICIAL_NO_DEJA_ENTRAR.format(marca=oficial.oficial)
+                if oficial.acceso == acc.ACCESO_RESTRINGIDO
+                else motivo
+            )
+            motivos = [
+                WEB_OFICIAL.format(dominio=oficial.dominio, marca=oficial.oficial),
+                no_entro,
+                motivos[1],
+            ]
+            acciones = [
+                ACCION_OFICIAL_SIN_REVISAR.format(dominio=oficial.dominio, marca=oficial.oficial)
+            ]
     return ExplicacionContenido(
         titular=titular,
         motivos=tuple(motivos),
