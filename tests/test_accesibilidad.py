@@ -91,6 +91,7 @@ CONTROLES = (
     ".situaciones a", ".pie-enlaces a", ".boton-avisar", ".boton-reporte", ".contacto-campo",
     ".guia-indice a", ".guia-ruta a", ".ajustes-abrir", ".ajustes-opcion", ".saltar",
     ".archivo", ".boton-secundario", ".contenido-ver",
+    ".guia-opcion", ".guia-hecha", ".guia-cambiar", ".guia-enlaces a", ".guia-lista-acciones a",
 )
 
 
@@ -268,7 +269,11 @@ def test_ninguna_pagina_usa_estilos_ni_scripts_en_linea(todas):
     for nombre, html in todas:
         etiquetas = leer(html)
         assert not any("style" in e["attrs"] for e in etiquetas), nombre
-        assert all(e["attrs"].get("src") for e in de(etiquetas, "script")), nombre
+        # Un bloque de datos JSON (json_script) no se ejecuta y la CSP no lo bloquea.
+        assert all(
+            e["attrs"].get("src") or e["attrs"].get("type") == "application/json"
+            for e in de(etiquetas, "script")
+        ), nombre
 
 
 def test_cada_pagina_carga_las_preferencias_antes_de_pintar(todas):
