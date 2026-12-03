@@ -15,6 +15,8 @@ from django.core.cache import cache
 from django.shortcuts import render
 from django.utils.crypto import salted_hmac
 
+from . import contadores
+
 
 class Politica(NamedTuple):
     nombre: str
@@ -116,7 +118,13 @@ def limitar(politica: Politica):
         @wraps(vista)
         def envuelta(request, *args, **kwargs):
             clave = f"entrada:{politica.nombre}:{clave_de_ip(ip_del_cliente(request))}"
-            if _contar(clave, politica.ventana_segundos) > politica.maximo:
+            cuenta = _contar(clave, politica.ventana_segundos)
+            if cuenta > politica.maximo:
+                # Una vez por conexión y ventana, al pasar el máximo: un script que insiste
+                # no escribe en la base con cada solicitud rechazada. Solo el total del día
+                # por política, para medir el efecto del CGNAT.
+                if cuenta == politica.maximo + 1 and politica.nombre in contadores.POLITICAS:
+                    contadores.sumar("limite_429", politica.nombre)
                 respuesta = render(request, "429.html", status=429)
                 respuesta["Retry-After"] = str(politica.ventana_segundos)
                 respuesta["Cache-Control"] = "no-store"

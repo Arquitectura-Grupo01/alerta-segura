@@ -1,0 +1,31 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block acciones %}
+<a class="boton" href="{% url 'admin:catalogo_marca_changelist' %}">Marcas</a>
+<a class="boton" href="{% url 'admin:catalogo_dominiooficial_changelist' %}">Dominios oficiales</a>
+<a class="boton" href="{% url 'admin:catalogo_canaloficial_changelist' %}">Canales oficiales</a>
+{% endblock %}
+{% block contenido %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Marcas activas</dt><dd><span class="cifra-valor">{{ datos.marcas_activas }}</span><p class="tarjeta-nota">{{ datos.marcas_sin_canal }} sin un canal vigente para la guía.</p></dd></div>
+  <div class="cifra"><dt>Dominios oficiales</dt><dd><span class="cifra-valor">{{ datos.dominios.aprobados }}</span><p class="tarjeta-nota">{{ datos.dominios.pendientes }} esperando la aprobación de otro administrador.</p></dd></div>
+  <div class="cifra"><dt>Canales vigentes</dt><dd><span class="cifra-valor">{{ datos.canales.vigentes }}</span><p class="tarjeta-nota">{{ datos.canales.pendientes }} pendientes, {{ datos.canales.vencidos }} vencidos y {{ datos.canales.por_vencer }} por vencer en 30 días.</p></dd></div>
+  <div class="cifra"><dt>Para aprobar</dt><dd><span class="cifra-valor">{{ datos.canales.pendientes|add:datos.dominios.pendientes }}</span><p class="tarjeta-nota">Solo los aprueba un administrador distinto del que los cargó, con su TOTP.</p><p class="cifra-pie"><a href="{% url 'admin:catalogo_canaloficial_lote' %}">Aprobar canales en lote</a></p></dd></div>
+</dl>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-pend"><h2 id="t-pend" class="tarjeta-titulo mb-3">Pendientes de aprobación</h2>
+    {% if datos.pendientes_dominio or datos.pendientes_canal %}<ul class="space-y-2 text-[0.875rem]">
+      {% for d in datos.pendientes_dominio %}<li class="flex justify-between gap-3"><span>Dominio <span class="mono">{{ d.dominio }}</span> de {{ d.marca.nombre }}</span><a href="{% url 'admin:catalogo_dominiooficial_aprobar' d.pk %}">Revisar</a></li>{% endfor %}
+      {% for c in datos.pendientes_canal %}<li class="flex justify-between gap-3"><span>{{ c.get_tipo_display }} de {{ c.marca.nombre }}{% if c.solicitado_por %} <span class="tenue">(cargó {{ c.solicitado_por.get_username }})</span>{% endif %}</span><a href="{% url 'admin:catalogo_canaloficial_aprobar' c.pk %}">Revisar</a></li>{% endfor %}
+    </ul>{% else %}<p class="vacio">Nada pendiente.</p>{% endif %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-venc"><h2 id="t-venc" class="tarjeta-titulo">Vencidos o por vencer</h2><p class="tarjeta-nota mb-3">Un canal vale 180 días desde que se leyó en su fuente. Vencido, la guía no lo muestra.</p>
+    {% if datos.por_vencer %}<ul class="space-y-2 text-[0.875rem]">{% for c in datos.por_vencer %}<li class="flex justify-between gap-3"><span>{{ c.get_tipo_display }} de {{ c.marca.nombre }}</span><span class="{% if c.revisar_antes < datos.hoy %}text-cuidado{% else %}tenue{% endif %}">{% if c.revisar_antes < datos.hoy %}venció el{% else %}vence el{% endif %} {{ c.revisar_antes|date:"j/m/Y" }}</span></li>{% endfor %}</ul>{% else %}<p class="vacio">Ningún canal vence en los próximos 30 días.</p>{% endif %}
+  </section>
+</div>
+<section class="seccion" aria-labelledby="t-marcas">
+  <div class="seccion-cabeza"><div><h2 id="t-marcas">Marcas</h2><p>Lo que el motor reconoce como oficial y lo que la guía puede ofrecer.</p></div></div>
+  <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Marcas activas</caption><thead><tr><th scope="col">Marca</th><th scope="col">Tipo</th><th class="numero" scope="col">Dominios aprobados</th><th class="numero" scope="col">Canales vigentes</th></tr></thead>
+    <tbody>{% for m in datos.marcas %}<tr><td><a href="{% url 'admin:catalogo_marca_change' m.pk %}">{{ m.nombre }}</a></td><td>{{ m.get_tipo_display }}</td><td class="numero">{{ m.dominios }}</td><td class="numero">{% if m.canales %}{{ m.canales }}{% else %}<span class="tenue">0</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="4" class="tenue">El catálogo está vacío. Cárgalo con cargar_catalogo.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

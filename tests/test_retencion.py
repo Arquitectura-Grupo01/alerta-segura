@@ -99,7 +99,7 @@ def test_la_purga_queda_en_la_auditoria():
     assert purga.detalle["eventos"] == 1
     assert purga.detalle["analisis"] == 1
     assert set(purga.detalle) == {
-        "analisis", "reportes", "pedidos", "eventos", "sesiones", "cache_vencida",
+        "analisis", "reportes", "pedidos", "direcciones", "eventos", "sesiones", "cache_vencida",
     }
 
 

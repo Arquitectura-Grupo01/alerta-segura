@@ -1,51 +1,27 @@
-{% extends "admin/base_site.html" %}
+{% extends "consola/marco.html" %}
+{% load consola %}
 {% comment %}
-Cola de curación (curacion/admin.py). Un caso por web, de mayor a menor prioridad: más
+Cola de revisión (curacion/admin.py). Un caso por web, de mayor a menor prioridad: más
 reportes y pedidos parecidos, después nivel más alto, después más antiguo. Todo lo que
-viene de un ciudadano se muestra con el autoescapado de Django.
+viene de una persona se muestra con el autoescapado de Django.
 {% endcomment %}
-
-{% block breadcrumbs %}
-<div class="breadcrumbs">
-<a href="{% url 'admin:index' %}">Inicio</a>
-&rsaquo; Cola de curación
-</div>
-{% endblock %}
-
-{% block content %}
-<div id="content-main">
+{% block titulo %}Cola de revisión{% endblock %}
+{% block encabezado %}<h1>Cola de revisión</h1><p>Webs con reportes de las personas o pedidos «Mi web aparece por error» sin revisar. Un reporte es una opinión: solo tu decisión cambia la reputación.</p>{% endblock %}
+{% block acciones %}<a class="boton" href="{% url 'admin:consola_amenazas' %}">Ver lo ya revisado</a>{% endblock %}
+{% block contenido %}
 {% if casos %}
-<table>
+<div class="tabla-caja"><table class="tabla">
   <caption>Casos pendientes, del más urgente al menos urgente</caption>
-  <thead>
-    <tr>
-      <th scope="col">Web</th>
-      <th scope="col">Pendientes</th>
-      <th scope="col">«Sí era estafa»</th>
-      <th scope="col">«Era legítimo»</th>
-      <th scope="col">Pedidos del dueño</th>
-      <th scope="col">Nivel más alto</th>
-      <th scope="col">Desde</th>
-      <th scope="col">Alertas</th>
-    </tr>
-  </thead>
-  <tbody>
-  {% for caso in casos %}
-    <tr>
-      <td><a href="{% url 'admin:curacion_caso' caso.dominio %}">{{ caso.dominio }}</a></td>
-      <td>{{ caso.total }}</td>
-      <td>{{ caso.era_estafa }}</td>
-      <td>{{ caso.era_legitimo }}</td>
-      <td>{{ caso.pedidos }}</td>
-      <td>{{ caso.nivel_texto|default:"Sin análisis" }}</td>
-      <td>{{ caso.desde|date:"Y-m-d H:i" }}</td>
-      <td>{% if caso.sondeo %}Posible sondeo{% endif %}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
+  <thead><tr><th scope="col">Web</th><th class="numero" scope="col">Pendientes</th><th class="numero" scope="col">«Sí era estafa»</th><th class="numero" scope="col">«Era legítimo»</th><th class="numero" scope="col">Pedidos del dueño</th><th scope="col">Nivel más alto</th><th scope="col">Desde</th><th scope="col">Alertas</th></tr></thead>
+  <tbody>{% for caso in casos %}<tr>
+    <td class="mono"><a href="{% url 'admin:curacion_caso' caso.dominio %}">{{ caso.dominio }}</a></td>
+    <td class="numero">{{ caso.total }}</td><td class="numero">{{ caso.era_estafa }}</td><td class="numero">{{ caso.era_legitimo }}</td><td class="numero">{{ caso.pedidos }}</td>
+    <td>{% if caso.nivel >= 0 %}{% nivel caso.nivel %}{% else %}<span class="tenue">Sin análisis</span>{% endif %}</td>
+    <td class="whitespace-nowrap">{{ caso.desde|date:"d/m/Y H:i" }}</td>
+    <td>{% if caso.sondeo %}<span class="text-cuidado">Posible sondeo</span>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
 {% else %}
-<p>No hay casos pendientes.</p>
+<p class="vacio">No hay casos pendientes. Cuando una persona reporte un resultado o un dueño pida revisar su web, aparecerá aquí.</p>
 {% endif %}
-</div>
 {% endblock %}

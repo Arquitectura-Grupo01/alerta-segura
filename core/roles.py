@@ -32,6 +32,8 @@ PERMISOS_ANALISTA = frozenset({
 # cuentas se desactivan y el catálogo guarda su historial. Los grupos y la auditoría
 # son de solo lectura, y el segundo factor se reinicia con el comando reiniciar_totp.
 PERMISOS_ADMINISTRADOR = PERMISOS_ANALISTA | frozenset({
+    # La dirección completa de cada enlace (decisión del 2026-12-03). Solo el administrador.
+    "analisis.ver_direccion_completa",
     "catalogo.view_marca",
     "catalogo.add_marca",
     "catalogo.change_marca",

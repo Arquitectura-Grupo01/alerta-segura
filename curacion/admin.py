@@ -9,7 +9,7 @@ from core.models import InvalidacionDominio
 from core.sondeo import posible_sondeo
 from motor.models import Reputacion
 
-from . import campanas, estadisticas, panel, servicios
+from . import campanas, servicios
 from .formularios import (
     FormularioDecision,
     FormularioFusion,
@@ -64,7 +64,7 @@ class ReporteDesacuerdoAdmin(admin.ModelAdmin):
             caso["sondeo"] = posible_sondeo(caso["dominio"])
         contexto = {
             **self.admin_site.each_context(request),
-            "title": "Cola de curación",
+            "title": "Cola de revisión",
             "opts": self.model._meta,
             "casos": casos,
         }
@@ -102,6 +102,8 @@ class ReporteDesacuerdoAdmin(admin.ModelAdmin):
             "sondeo": posible_sondeo(dominio),
             "formulario": formulario,
             "puede_decidir": puede_decidir,
+            # La dirección completa solo la ve quien tiene el permiso (decisión del 2026-12-03).
+            "puede_ver_direcciones": request.user.has_perm("analisis.ver_direccion_completa"),
         }
         return TemplateResponse(request, "admin/curacion/caso.html", contexto)
 
@@ -270,61 +272,3 @@ class InvalidacionDominioAdmin(admin.ModelAdmin):
             "formulario": formulario,
         }
         return TemplateResponse(request, "admin/curacion/invalidar.html", contexto)
-
-
-# --- Panel de estadísticas y accesos del inicio de la consola -----------------------
-
-admin.site.agregar_vista("panel/", panel.panel_view, "panel")
-admin.site.agregar_vista("panel/analisis.csv", panel.exportar_csv, "panel_csv")
-
-
-def _acceso_panel(request):
-    if not request.user.has_perm(panel.PERMISO):
-        return None
-    dia = estadisticas.Filtros.por_defecto().hasta
-    hoy = estadisticas.Filtros(desde=dia, hasta=dia)
-    return {
-        "titulo": "Panel de estadísticas",
-        "cifra": estadisticas.analisis_filtrados(hoy).count(),
-        "descripcion": "Análisis de hoy. Abre veredictos, webs, marcas, fuentes y reportes.",
-        "url": reverse("admin:panel"),
-    }
-
-
-def _acceso_cola(request):
-    if not request.user.has_perm("curacion.view_reportedesacuerdo"):
-        return None
-    return {
-        "titulo": "Cola de curación",
-        "cifra": estadisticas.pendientes()["casos"],
-        "descripcion": "Webs con reportes o pedidos «Mi web aparece por error» sin revisar.",
-        "url": reverse("admin:curacion_reportedesacuerdo_changelist"),
-    }
-
-
-def _acceso_campanas(request):
-    if not request.user.has_perm("curacion.view_campana"):
-        return None
-    return {
-        "titulo": "Campañas",
-        "cifra": Campana.objects.activas().count(),
-        "descripcion": "Campañas activas. Se fusionan o se separan con justificación.",
-        "url": reverse("admin:curacion_campana_changelist"),
-    }
-
-
-def _acceso_invalidar(request):
-    if not request.user.has_perm("core.change_invalidaciondominio"):
-        return None
-    return {
-        "titulo": "Invalidar resultados",
-        "cifra": None,
-        "descripcion": "Obliga a analizar de nuevo una dirección o una web completa.",
-        "url": reverse("admin:curacion_invalidar"),
-    }
-
-
-admin.site.agregar_acceso(_acceso_panel, orden=10)
-admin.site.agregar_acceso(_acceso_cola, orden=20)
-admin.site.agregar_acceso(_acceso_campanas, orden=30)
-admin.site.agregar_acceso(_acceso_invalidar, orden=40)

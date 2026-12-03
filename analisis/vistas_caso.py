@@ -11,6 +11,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
 from analisis import caso, redaccion
+from core import contadores
 from core.entrada import GUIA, GUIA_IA, limitar
 from core.guia import comunes
 from core.guia.modelo import SISTEMAS, TODOS
@@ -27,6 +28,7 @@ def _no_guardar(respuesta):
 
 
 def _vencido(request):
+    contadores.sumar("guia_contexto_vencido")
     return _no_guardar(render(request, "guia_caso_vencida.html", status=400))
 
 
@@ -41,9 +43,12 @@ def guia_del_caso(request):
         return _vencido(request)
     inicio = request.POST.get("inicio", "")
     if inicio in caso.INICIOS:
+        # Solo el total del día por botón: no se une con el plan que se muestre después.
+        contadores.sumar("guia_apertura", inicio)
         return _preguntas(request, contexto, token, inicio)
     formulario = caso.FormularioCaso(request.POST, contexto=contexto)
     if not formulario.is_valid():
+        contadores.sumar("guia_respuestas_invalidas")
         return _preguntas(request, contexto, token, "", formulario=formulario, estado=400)
     respuestas = formulario.respuestas()
     paso = request.POST.get("paso", PASO_PREGUNTAS)
@@ -51,6 +56,7 @@ def guia_del_caso(request):
         return _preguntas(request, contexto, token, "", formulario=formulario)
     faltan = caso.faltan(respuestas, contexto)
     if faltan and paso != PASO_DETALLE:
+        contadores.sumar("guia_detalle")
         return _detalle(request, contexto, formulario, faltan)
     return _plan(request, contexto, formulario, respuestas)
 
@@ -107,8 +113,33 @@ def _pasos_de(accion, sistemas):
     return salida
 
 
+def _contar_plan(plan) -> None:
+    """La gravedad del plan y si su contacto tenía un canal aprobado. Nada de las respuestas."""
+    contadores.sumar("guia_plan", plan.gravedad)
+    contactos = [paso.contacto for paso in plan.pasos if paso.contacto is not None]
+    if not contactos:
+        valor = "sin_contacto"
+    elif any(contacto.canales for contacto in contactos):
+        valor = "con_canal"
+    else:
+        valor = "sin_canal"
+    contadores.sumar("guia_plan_canal", valor)
+
+
+def _contar_redaccion(resultado) -> None:
+    if resultado.fuente == redaccion.MODELO:
+        contadores.sumar("guia_redaccion", "modelo_cache" if resultado.desde_cache else "modelo")
+        if not resultado.desde_cache:
+            contadores.sumar("guia_redaccion_tiempo", contadores.tramo(resultado.segundos))
+        return
+    contadores.sumar("guia_redaccion", "reglas")
+    if resultado.motivo in contadores.EVENTOS["guia_redaccion_motivo"]:
+        contadores.sumar("guia_redaccion_motivo", resultado.motivo)
+
+
 def _plan(request, contexto, formulario, respuestas):
     plan = caso.armar_plan(contexto, respuestas)
+    _contar_plan(plan)
     hechos = redaccion.hechos_de(contexto, respuestas, plan)
     base = redaccion.redaccion_de_reglas(hechos, plan)
     destacados = set(base.destacados)
@@ -152,6 +183,7 @@ def redaccion_del_caso(request):
     respuestas = formulario.respuestas()
     plan = caso.armar_plan(contexto, respuestas)
     resultado = redaccion.redactar(contexto, respuestas, plan)
+    _contar_redaccion(resultado)
     return _no_guardar(JsonResponse({
         "fuente": resultado.fuente,
         "explicaciones": list(resultado.explicaciones),

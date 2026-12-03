@@ -222,7 +222,10 @@ def test_una_marca_ambigua_se_confirma_o_se_elige_no_se(client, catalogo):
 
 
 def _conteo_de_filas():
-    return {modelo._meta.label: modelo.objects.count() for modelo in apps.get_models()}
+    """Filas por tabla, sin los contadores diarios: guardan totales de una lista cerrada,
+    nunca una respuesta (test_consola_direcciones.py)."""
+    return {modelo._meta.label: modelo.objects.count() for modelo in apps.get_models()
+            if modelo._meta.label != "core.ContadorDiario"}
 
 
 @pytest.mark.django_db

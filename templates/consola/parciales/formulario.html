@@ -1,0 +1,15 @@
+{% comment %}Campos de un formulario de Django con el estilo de la consola. Espera `formulario`.{% endcomment %}
+{% if formulario.non_field_errors %}<div class="aviso aviso-error" role="alert">{% for error in formulario.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>{% endif %}
+{% for campo in formulario %}
+<div class="campo-formulario">
+  {% if campo.field.widget.input_type == "radio" or campo.field.widget.input_type == "checkbox" and campo.field.widget.allow_multiple_selected %}
+  <fieldset><legend class="rotulo">{{ campo.label }}</legend>{{ campo }}</fieldset>
+  {% elif campo.field.widget.input_type == "checkbox" %}
+  <label class="flex min-h-10 items-center gap-2">{{ campo }} {{ campo.label }}</label>
+  {% else %}
+  <label class="rotulo" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+  {% endif %}
+  {% if campo.help_text %}<p class="tarjeta-nota">{{ campo.help_text }}</p>{% endif %}
+  {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+</div>
+{% endfor %}

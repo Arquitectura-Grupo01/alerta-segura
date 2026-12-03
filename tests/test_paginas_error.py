@@ -98,6 +98,7 @@ def test_csrf_invalido_da_403_con_pagina_propia(settings):
     assert "CSRF" not in cuerpo
 
 
+@pytest.mark.django_db
 def test_limite_de_solicitudes_da_429(client, monkeypatch):
     monkeypatch.setattr("core.entrada.ANALISIS", ANALISIS)
     for _ in range(ANALISIS.maximo):

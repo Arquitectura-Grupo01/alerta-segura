@@ -1,0 +1,159 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block acciones %}
+<a class="boton" href="{% url 'admin:consola_informe' %}?{{ filtros.enlace }}"><svg class="icono" aria-hidden="true"><use href="#i-imprimir"/></svg>Informe imprimible</a>
+<a class="boton" href="{% url 'admin:consola_xlsx' %}?{{ filtros.enlace }}" data-descarga><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>Excel</span></a>
+<a class="boton" href="{% url 'admin:consola_csv' %}?{{ filtros.enlace }}" data-descarga><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>CSV</span></a>
+{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+{% with a=datos.actual c=datos.cambios %}
+
+<section aria-labelledby="t-volumen">
+  <h2 id="t-volumen" class="sr-only">Volumen y resultados del período</h2>
+  <dl class="cifras">
+    <div class="cifra cifra-principal">
+      <dt>Consultas recibidas</dt>
+      <dd><span class="cifra-valor">{{ a.consultas|miles }}</span>
+        {% include "consola/parciales/cambio.html" with cambio=c.consultas %}
+        <p class="tarjeta-nota">Cada vez que alguien revisó un enlace, una imagen o un texto. No son personas.</p>
+        {% include "consola/parciales/definicion.html" with metrica=metricas.consultas %}
+        <p class="cifra-pie"><a href="{{ url_explorador }}?{{ filtros.enlace }}">Ver las {{ a.consultas|miles }} consultas</a></p>
+      </dd>
+    </div>
+    <div class="cifra">
+      <dt>Peligroso o Peligro alto</dt>
+      <dd><span class="cifra-valor">{{ a.riesgo|miles }}<span class="cifra-unidad">{{ datos.porcentaje_riesgo|pct }} de las evaluadas</span></span>
+        {% include "consola/parciales/cambio.html" with cambio=c.riesgo %}
+        <p class="tarjeta-nota">Lo que dijo el motor; no son fraudes evitados.</p>
+        {% include "consola/parciales/definicion.html" with metrica=metricas.riesgo %}
+        <p class="cifra-pie"><a href="{{ url_explorador }}?{% con filtros nivel='riesgo' %}">Ver estas consultas</a></p>
+      </dd>
+    </div>
+    <div class="cifra">
+      <dt>No se pudieron evaluar</dt>
+      <dd><span class="cifra-valor">{{ a.sin_nivel|miles }}<span class="cifra-unidad">{{ datos.porcentaje_sin_nivel|pct }} del total</span></span>
+        {% include "consola/parciales/cambio.html" with cambio=c.sin_nivel %}
+        <p class="tarjeta-nota">Sin nivel: una foto sin relación, un dominio que no existe o una página sin acceso.</p>
+        {% include "consola/parciales/definicion.html" with metrica=metricas.sin_nivel %}
+        <p class="cifra-pie"><a href="{{ url_explorador }}?{% con filtros nivel='sin' %}">Ver por qué</a></p>
+      </dd>
+    </div>
+    <div class="cifra">
+      <dt>Enlaces respondidos desde la caché</dt>
+      <dd><span class="cifra-valor">{{ datos.porcentaje_cache|pct }}<span class="cifra-unidad">{{ a.enlaces_cache|miles }} de {{ a.enlaces|miles }} enlaces</span></span>
+        {% include "consola/parciales/cambio.html" with cambio=c.enlaces_cache %}
+        <p class="tarjeta-nota">Incluye {{ a.derivados|miles }} enlace{{ a.derivados|pluralize }} sacado{{ a.derivados|pluralize }} de capturas, QR y textos.</p>
+        {% include "consola/parciales/definicion.html" with metrica=metricas.cache %}
+        <p class="cifra-pie"><a href="{{ url_explorador }}?{% con filtros tipo='enlace' origen='todos' cache='si' %}">Ver estos enlaces</a></p>
+      </dd>
+    </div>
+  </dl>
+</section>
+
+<div class="rejilla-principal mt-4 items-start">
+  <section class="tarjeta" aria-labelledby="t-evolucion">
+    <h2 id="t-evolucion" class="sr-only">Evolución</h2>
+    {% include "consola/parciales/grafico_linea.html" with g=g_linea titulo="Consultas por día" nota="Línea continua: el período elegido. Punteada: el período anterior, día a día. Pulsa un día para ver sus consultas." %}
+    <details class="datos-tabla">
+      <summary>Ver los datos del gráfico</summary>
+      <div class="tabla-caja mt-2 max-h-80 overflow-y-auto">
+        <table class="tabla tabla-compacta">
+          <caption>Consultas por día y por resultado</caption>
+          <thead><tr><th scope="col">Día</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Seguro</th><th class="numero" scope="col">Ten cuidado</th><th class="numero" scope="col">Peligroso</th><th class="numero" scope="col">Peligro alto</th><th class="numero" scope="col">Sin nivel</th><th class="numero" scope="col">Período anterior</th></tr></thead>
+          <tbody>{% for dia in datos.dias %}<tr><td><a href="{{ url_explorador }}?{% con filtros desde=dia.dia hasta=dia.dia %}">{{ dia.dia|date:"D j M" }}</a></td><td class="numero">{{ dia.total }}</td>{% for n in dia.niveles %}<td class="numero">{{ n }}</td>{% endfor %}<td class="numero">{{ dia.sin_nivel }}</td><td class="numero tenue">{{ dia.anterior }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-resultados">
+    <h2 id="t-resultados" class="tarjeta-titulo">Resultados de las consultas</h2>
+    <p class="tarjeta-nota">Porcentaje sobre las {{ a.con_nivel|miles }} consultas con nivel. Las sin nivel van aparte.</p>
+    <div class="composicion mt-4" aria-hidden="true"><svg viewBox="0 0 100 4" preserveAspectRatio="none">{% for parte in composicion %}{% if parte.largo %}<rect class="tramo-{{ parte.clave }}" x="{{ parte.x }}" y="0" width="{{ parte.largo }}" height="4"/>{% endif %}{% endfor %}</svg></div>
+    <table class="tabla tabla-compacta mt-3">
+      <caption>Resultados del período</caption>
+      <thead><tr><th scope="col">Resultado</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Del total con nivel</th></tr></thead>
+      <tbody>
+        {% for r in datos.resultados %}<tr><td><a href="{{ url_explorador }}?{{ r.enlace }}">{% nivel r.nivel %}</a></td><td class="numero">{{ r.cantidad|miles }}</td><td class="numero">{{ r.porcentaje|pct }}</td></tr>{% endfor %}
+        <tr><td><a href="{{ url_explorador }}?{% con filtros nivel='sin' %}">{% nivel None %}</a></td><td class="numero">{{ a.sin_nivel|miles }}</td><td class="numero tenue">aparte</td></tr>
+      </tbody>
+    </table>
+    {% if datos.sin_nivel %}
+    <h3 class="mt-5 text-[0.875rem] font-medium">Por qué no se pudieron evaluar</h3>
+    <ul class="mt-2 space-y-1.5 text-[0.875rem]">{% for fila in datos.sin_nivel %}<li class="flex justify-between gap-3"><a href="{{ url_explorador }}?{{ fila.enlace }}">{{ fila.texto }}</a><span class="tabular-nums text-texto">{{ fila.cantidad|miles }}</span></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</div>
+
+<div class="rejilla-2 mt-4">
+  <section class="tarjeta" aria-labelledby="t-tipos">
+    <h2 id="t-tipos" class="tarjeta-titulo">Qué tipo de consultas llegan</h2>
+    <p class="tarjeta-nota mb-4">Consultas por tipo de entrada. Una captura con tres enlaces es una consulta.</p>
+    {% include "consola/parciales/barras.html" with filas=barras_tipo con_porcentaje=True %}
+    {% if datos.por_tipo %}
+    <details class="datos-tabla"><summary>Ver resultados por tipo</summary>
+      <div class="tabla-caja mt-2"><table class="tabla tabla-compacta"><caption>Resultados por tipo</caption>
+        <thead><tr><th scope="col">Tipo</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Peligroso o más</th><th class="numero" scope="col">Sin nivel</th></tr></thead>
+        <tbody>{% for t in datos.por_tipo %}<tr><td><a href="{{ url_explorador }}?{{ t.enlace }}">{{ t.texto }}</a></td><td class="numero">{{ t.cantidad }}</td><td class="numero">{{ t.riesgo }}</td><td class="numero">{{ t.sin_nivel }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-entidades">
+    <div class="flex items-start justify-between gap-3">
+      <div><h2 id="t-entidades" class="tarjeta-titulo">Entidades más suplantadas</h2>
+      <p class="tarjeta-nota mb-4">Consultas que imitan a cada marca del catálogo. Un texto y su enlace que imitan a la misma marca cuentan una vez.</p></div>
+      <a class="shrink-0 text-[0.8125rem]" href="{% url 'admin:consola_amenazas' %}?{{ filtros.enlace }}">Ver amenazas</a>
+    </div>
+    {% include "consola/parciales/barras.html" with filas=barras_entidades vacio="Ninguna consulta imitó a una marca del catálogo en este período." %}
+    {% include "consola/parciales/definicion.html" with metrica=metricas.entidades %}
+  </section>
+</div>
+
+<section class="seccion" aria-labelledby="t-composicion">
+  <div class="seccion-cabeza"><div><h2 id="t-composicion">Resultados por día</h2><p>Cada barra suma las consultas de un día por resultado. Pulsa un tramo para abrir esas consultas.</p></div></div>
+  <div class="tarjeta">{% include "consola/parciales/grafico_apiladas.html" with g=g_apiladas titulo="Consultas por día y resultado" %}</div>
+</section>
+
+<section class="seccion" aria-labelledby="t-region">
+  <div class="seccion-cabeza"><div><h2 id="t-region">Desde dónde consultan</h2><p>Departamento aproximado por la IP, que no se guarda. Una conexión móvil suele aparecer como Lima. No se muestran grupos de menos de 5 consultas.</p></div></div>
+  <div class="tabla-caja max-w-2xl"><table class="tabla tabla-compacta"><caption>Consultas por departamento</caption>
+    <thead><tr><th scope="col">Departamento</th><th class="numero" scope="col">Consultas</th></tr></thead>
+    <tbody>{% for fila in datos.departamentos.visibles %}<tr><td>{% if fila.departamento == "Sin dato" %}{{ fila.departamento }}{% else %}<a href="{% url 'admin:consola_explorador' %}?{% con filtros departamento=fila.departamento %}">{{ fila.departamento }}</a>{% endif %}</td><td class="numero">{{ fila.cantidad|miles }}</td></tr>{% empty %}<tr><td colspan="2" class="tenue">Ningún departamento llega a 5 consultas en el período.</td></tr>{% endfor %}
+    {% if datos.departamentos.ocultos %}<tr><td class="tenue">{{ datos.departamentos.grupos_ocultos }} grupo{{ datos.departamentos.grupos_ocultos|pluralize }} con menos de 5, ocultos</td><td class="numero tenue">{{ datos.departamentos.ocultos|miles }}</td></tr>{% endif %}</tbody></table></div>
+</section>
+
+<section class="seccion" aria-labelledby="t-atencion">
+  <div class="seccion-cabeza"><div><h2 id="t-atencion">Qué requiere atención</h2><p>Estado actual del sistema, sin importar el período elegido, y los cambios de volumen del período.</p></div></div>
+  <div class="franja">
+    <div class="franja-fila">
+      <p><strong>{{ actuales.pendientes.casos|miles }}</strong> web{{ actuales.pendientes.casos|pluralize }} con reportes o pedidos sin revisar ({{ actuales.pendientes.reportes }} reporte{{ actuales.pendientes.reportes|pluralize }} y {{ actuales.pendientes.pedidos }} pedido{{ actuales.pendientes.pedidos|pluralize }}){% if actuales.pendientes.mas_antiguo %}, el más antiguo del {{ actuales.pendientes.mas_antiguo|date:"j \d\e F" }}{% endif %}.</p>
+      <a class="boton shrink-0" href="{% url 'admin:curacion_reportedesacuerdo_changelist' %}">Abrir la cola</a>
+    </div>
+    <div class="franja-fila">
+      <p><strong>{{ actuales.pendientes.campanas_activas|miles }}</strong> campaña{{ actuales.pendientes.campanas_activas|pluralize }} activa{{ actuales.pendientes.campanas_activas|pluralize }}, con envíos en los últimos 30 días.</p>
+      <a class="boton shrink-0" href="{% url 'admin:curacion_campana_changelist' %}">Ver campañas</a>
+    </div>
+    <div class="franja-fila">
+      {% if actuales.operacion.problemas %}
+      <div><p><strong>Problemas operativos ahora</strong></p><ul class="mt-1 list-disc pl-5 text-[0.875rem]">{% for problema in actuales.operacion.problemas %}<li>{{ problema }}</li>{% endfor %}</ul></div>
+      {% else %}
+      <p>No hay fuentes en pausa ni cuotas por agotarse.{% if not actuales.operacion.modelo_configurado %} El modelo local no está configurado en este servidor: las capturas se analizan por su QR y sus enlaces.{% endif %}</p>
+      {% endif %}
+      <a class="boton shrink-0" href="{% url 'admin:consola_operacion' %}">Ver operación</a>
+    </div>
+    <div class="franja-fila">
+      {% if datos.saltos %}
+      <div><p><strong>Cambios de volumen en el período</strong></p>
+        <ul class="mt-1 space-y-0.5 text-[0.875rem]">{% for salto in datos.saltos %}<li><a href="{{ url_explorador }}?{% con filtros desde=salto.dia hasta=salto.dia %}">{{ salto.dia|date:"l j \d\e F" }}</a>: {{ salto.total }} consultas, {% if salto.sentido == "sube" %}muy por encima{% else %}menos de la mitad{% endif %} del promedio de los 7 días previos ({{ salto.promedio|floatformat:1 }}).</li>{% endfor %}</ul></div>
+      {% else %}
+      <p>Ningún día del período se apartó mucho de los 7 días previos (al menos {{ 10 }} consultas y un 50 % más, o la mitad o menos).</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endwith %}
+{% endblock %}

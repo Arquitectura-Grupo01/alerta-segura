@@ -1,0 +1,32 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+<div class="rejilla-2">
+  <section class="tarjeta" aria-labelledby="t-ent"><h2 id="t-ent" class="tarjeta-titulo">Entidades suplantadas</h2><p class="tarjeta-nota mb-3">Consultas que imitan a cada marca, con su cambio frente al período anterior.</p>
+    {% if datos.entidades %}<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Entidades suplantadas</caption><thead><tr><th scope="col">Entidad</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Peligroso o más</th><th class="numero" scope="col">Webs</th><th scope="col">Cambio</th></tr></thead>
+      <tbody>{% for e in datos.entidades %}<tr><td><a href="{{ url_explorador }}?{{ e.enlace }}">{{ e.marca_suplantada }}</a></td><td class="numero">{{ e.consultas }}</td><td class="numero">{{ e.riesgo }}</td><td class="numero">{{ e.dominios }}</td><td class="text-[0.8125rem] tenue">{{ e.cambio.texto }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="vacio">Ninguna consulta imitó a una marca del catálogo en este período.</p>{% endif %}
+    {% include "consola/parciales/definicion.html" with metrica=metricas.entidades %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-mod"><h2 id="t-mod" class="tarjeta-titulo">Modalidades sugeridas</h2><p class="tarjeta-nota mb-3">Por las palabras de la dirección. Es una pista, no una conclusión.</p>{% include "consola/parciales/barras.html" with filas=barras_modalidades con_porcentaje=True vacio="Ninguna dirección sugirió una modalidad en este período." %}</section>
+</div>
+<section class="seccion" aria-labelledby="t-camp">
+  <div class="seccion-cabeza"><div><h2 id="t-camp">Campañas con envíos en el período</h2><p>{{ datos.campanas_nuevas }} campaña{{ datos.campanas_nuevas|pluralize }} nueva{{ datos.campanas_nuevas|pluralize }} en el período; {{ datos.pendientes.campanas_activas }} activa{{ datos.pendientes.campanas_activas|pluralize }} ahora. Se agrupan solas desde Ten cuidado; un administrador las fusiona o separa.</p></div><a class="boton" href="{% url 'admin:curacion_campana_changelist' %}">Gestionar campañas</a></div>
+  {% if datos.campanas %}<div class="tabla-caja"><table class="tabla"><caption>Campañas</caption><thead><tr><th scope="col">Campaña</th><th scope="col">Entidad</th><th class="numero" scope="col">Envíos en el período</th><th class="numero" scope="col">Envíos en total</th><th scope="col">Webs</th><th scope="col">Primera y última vez</th></tr></thead>
+    <tbody>{% for f in datos.campanas %}<tr><td><a href="{{ url_explorador }}?{{ f.enlace }}">{{ f.campana }}</a></td><td>{{ f.campana.marca|default:"Sin marca" }}</td><td class="numero">{{ f.en_periodo }}</td><td class="numero">{{ f.campana.volumen }}</td><td class="mono partir max-w-xs">{{ f.campana.dominios|slice:":3"|join:", " }}{% if f.campana.dominios|length > 3 %} y {{ f.campana.dominios|length|add:"-3" }} más{% endif %}</td><td class="whitespace-nowrap text-[0.8125rem]">{{ f.campana.primera_observacion|date:"d/m/Y" }}<br><span class="tenue">{{ f.campana.ultima_observacion|date:"d/m/Y" }}</span></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="vacio">Ninguna campaña recibió envíos en este período.</p>{% endif %}
+</section>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-rep"><h2 id="t-rep" class="tarjeta-titulo">Lo que reportan las personas</h2><p class="tarjeta-nota mb-3">Reportes ciudadanos del período. Son opiniones: no cambian un resultado por sí solos.</p>
+    <dl class="ficha"><dt>Reportes</dt><dd>{{ datos.reportes.total }}</dd><dt>«Sí era estafa»</dt><dd>{{ datos.reportes.era_estafa }}</dd><dt>«Era legítimo»</dt><dd>{{ datos.reportes.era_legitimo }}</dd><dt>Todavía pendientes</dt><dd>{{ datos.reportes.pendientes }}</dd><dt>Pedidos «Mi web aparece por error»</dt><dd>{{ datos.pedidos }}</dd></dl>
+    {% include "consola/parciales/definicion.html" with metrica=metricas.reportes %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-dec"><h2 id="t-dec" class="tarjeta-titulo">Lo que concluyó el equipo</h2><p class="tarjeta-nota mb-3">Decisiones tomadas en el período al revisar reportes y pedidos.</p>
+    <dl class="ficha">{% for d in datos.decisiones %}<dt>{{ d.texto }}</dt><dd>{{ d.cantidad }}</dd>{% endfor %}</dl>
+    <p class="mt-3 text-[0.875rem]">{% if datos.decisiones_suficientes %}Hay {{ datos.total_decisiones }} decisiones: alcanza para revisar la precisión con cuidado, siempre sabiendo que solo se revisa lo que alguien reportó.{% else %}Con {{ datos.total_decisiones }} decisión{{ datos.total_decisiones|pluralize:"es" }} no se calcula ninguna tasa de acierto del motor: hacen falta al menos {{ datos.decisiones_minimas }}, y aun así solo se revisa lo que alguien reportó.{% endif %}</p>
+    {% include "consola/parciales/definicion.html" with metrica=metricas.decisiones %}
+    <p class="mt-3"><a class="boton" href="{% url 'admin:curacion_reportedesacuerdo_changelist' %}">Abrir la cola de revisión ({{ datos.pendientes.casos }})</a></p>
+  </section>
+</div>
+{% endblock %}

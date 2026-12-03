@@ -1,0 +1,26 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block acciones %}<a class="boton" href="{{ url_explorador }}?{{ datos.enlace_consultas }}">Abrir en el explorador</a>{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Consultas que eran un QR</dt><dd><span class="cifra-valor">{{ datos.consultas|miles }}</span><p class="tarjeta-nota">Fotos donde el QR era casi todo lo que se veía.</p><p class="cifra-pie"><a href="{{ url_explorador }}?{{ datos.enlace_consultas }}">Ver estas consultas</a></p></dd></div>
+  <div class="cifra"><dt>Capturas que traían un QR</dt><dd><span class="cifra-valor">{{ datos.capturas_con_qr|miles }}</span><p class="tarjeta-nota">Capturas de un chat, un anuncio o una web con un QR adentro.</p><p class="cifra-pie"><a href="{{ url_explorador }}?{{ datos.enlace_capturas }}">Ver estas capturas</a></p></dd></div>
+  <div class="cifra"><dt>Códigos QR leídos</dt><dd><span class="cifra-valor">{{ datos.codigos|miles }}</span><p class="tarjeta-nota">{{ datos.varios|miles }} imagen{{ datos.varios|pluralize:"es" }} traía{{ datos.varios|pluralize:"n" }} más de uno. Un código no es una persona ni una consulta.</p>{% include "consola/parciales/definicion.html" with metrica=metricas.qr_leidos %}</dd></div>
+  <div class="cifra"><dt>No se pueden verificar</dt><dd><span class="cifra-valor">{{ datos.pagos|miles }}<span class="cifra-unidad">pagos</span></span><p class="tarjeta-nota">{{ datos.abre_app|miles }} abrían otra app (un cobro, una red wifi, un contacto). Su destino no se revisa con fuentes.</p></dd></div>
+</dl>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-tipos"><h2 id="t-tipos" class="tarjeta-titulo">Qué traían los QR</h2><p class="tarjeta-nota mb-3">Por código leído, en consultas QR y en capturas.</p>{% include "consola/parciales/barras.html" with filas=barras_tipos con_porcentaje=True vacio="No se leyó ningún QR en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-res"><h2 id="t-res" class="tarjeta-titulo mb-3">Resultado de las consultas QR</h2>{% include "consola/parciales/distribucion.html" with d=datos.distribucion titulo="Resultados de las consultas QR" %}</section>
+</div>
+<section class="seccion" aria-labelledby="t-destinos">
+  <div class="seccion-cabeza"><div><h2 id="t-destinos">Destinos analizados</h2><p>Los enlaces de los QR se analizan como si se hubieran pegado. {{ datos.destinos.consultas_con_enlaces|miles }} consulta{{ datos.destinos.consultas_con_enlaces|pluralize }} QR llevaba{{ datos.destinos.consultas_con_enlaces|pluralize:"n" }} a una web; {{ datos.destinos.total|miles }} enlace{{ datos.destinos.total|pluralize }} analizado{{ datos.destinos.total|pluralize }}.</p></div></div>
+  <div class="rejilla-2">
+    {% include "consola/parciales/distribucion.html" with d=datos.destinos titulo="Resultados de los destinos" %}
+    <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Webs de destino</caption><thead><tr><th scope="col">Web de destino</th><th class="numero" scope="col">Enlaces</th><th scope="col">Nivel más alto</th></tr></thead>
+      <tbody>{% for w in datos.destinos.dominios %}<tr><td class="mono partir"><a href="{{ url_explorador }}?{{ w.enlace }}">{{ w.dominio }}</a></td><td class="numero">{{ w.cantidad }}</td><td>{% nivel w.nivel %}</td></tr>{% empty %}<tr><td colspan="3" class="tenue">Ningún destino en el período.</td></tr>{% endfor %}</tbody></table></div>
+  </div>
+</section>
+<section class="seccion tarjeta" aria-labelledby="t-dias"><h2 id="t-dias" class="sr-only">Por día</h2>{% include "consola/parciales/grafico_apiladas.html" with g=g_apiladas titulo="Consultas QR por día y resultado" %}</section>
+{% endblock %}

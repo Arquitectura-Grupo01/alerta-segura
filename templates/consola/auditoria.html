@@ -1,0 +1,19 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block contenido %}
+<form class="filtros no-imprimir" method="get" data-ocupado="Aplicando…">
+  <div class="filtros-rejilla">
+    <div class="campo"><label for="a-desde">Desde</label><input class="entrada" id="a-desde" type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="a-hasta">Hasta</label><input class="entrada" id="a-hasta" type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></div>
+    <div class="campo col-span-2"><label for="a-tipo">Tipo de evento</label><select class="entrada" id="a-tipo" name="tipo"><option value="">Todos</option>{% for t in tipos %}<option value="{{ t.valor }}"{% if t.valor == tipo %} selected{% endif %}>{{ t.texto }} ({{ t.cantidad }})</option>{% endfor %}</select></div>
+  </div>
+  {% if usuario %}<input type="hidden" name="usuario" value="{{ usuario }}">{% endif %}
+  <div class="filtros-pie"><button class="boton boton-principal" type="submit">Aplicar filtros</button><a class="boton" href="?">Quitar filtros</a></div>
+</form>
+{% if pagina.object_list %}
+<div class="tabla-caja"><table class="tabla"><caption>Eventos de auditoría</caption>
+  <thead><tr><th scope="col">Fecha</th><th scope="col">Evento</th><th scope="col">Cuenta</th><th scope="col">Objeto</th><th scope="col">Motivo y detalle</th></tr></thead>
+  <tbody>{% for e in pagina.object_list %}<tr><td class="whitespace-nowrap">{{ e.fecha|date:"d/m/Y H:i:s" }}</td><td>{{ e.get_tipo_display }}</td><td>{% if e.usuario %}<a href="?{{ enlace_paginas }}&amp;usuario={{ e.usuario_id }}">{{ e.usuario.get_username }}</a>{% else %}<span class="tenue">Visitante</span>{% endif %}</td><td class="mono partir">{{ e.objeto }}</td><td class="partir">{{ e.motivo }}{% if e.detalle %}<span class="mono block text-[0.75rem] tenue">{% for k, v in e.detalle.items %}{{ k }}={{ v }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<div class="paginacion"><p>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}, {{ pagina.paginator.count }} eventos.</p><nav aria-label="Páginas">{% if pagina.has_previous %}<a class="boton" href="?{{ enlace_paginas }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}{% if pagina.has_next %}<a class="boton" href="?{{ enlace_paginas }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}</nav></div>
+{% else %}<p class="vacio">Ningún evento con estos filtros.</p>{% endif %}
+{% endblock %}

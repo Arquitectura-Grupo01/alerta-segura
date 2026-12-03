@@ -46,6 +46,8 @@ INSTALLED_APPS = [
     "catalogo.apps.CatalogoConfig",
     "curacion",
     "motor",
+    # Pantallas, métricas y exportaciones de la consola. Va después de las apps que lee.
+    "consola",
     "django_otp",
     "django_otp.plugins.otp_totp",
     # Códigos de recuperación de un solo uso de la consola.

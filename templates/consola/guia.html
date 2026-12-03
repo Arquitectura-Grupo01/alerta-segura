@@ -1,0 +1,31 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+{% include "consola/parciales/cobertura.html" with cobertura=datos.cobertura %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Aperturas de la guía</dt><dd><span class="cifra-valor">{{ datos.total_aperturas|miles }}</span><p class="tarjeta-nota">Pulsaciones de «Ya hice clic», «Entregué datos» o «Pagué». Quien pulsa dos veces cuenta dos.</p>{% include "consola/parciales/definicion.html" with metrica=metricas.guia_aperturas %}</dd></div>
+  <div class="cifra"><dt>Planes mostrados</dt><dd><span class="cifra-valor">{{ datos.total_planes|miles }}</span><p class="tarjeta-nota">Mostrar un plan no dice si la persona siguió los pasos ni si resolvió su caso.</p>{% include "consola/parciales/definicion.html" with metrica=metricas.guia_planes %}</dd></div>
+  <div class="cifra"><dt>Consultas que ofrecían la guía</dt><dd><span class="cifra-valor">{{ datos.consultas_con_guia|miles }}</span><p class="tarjeta-nota">Resultados Ten cuidado o más del período. No es una tasa: aperturas y consultas no se unen.</p></dd></div>
+  <div class="cifra"><dt>Redacciones pedidas</dt><dd><span class="cifra-valor">{{ datos.total_redaccion|miles }}</span><p class="tarjeta-nota">Con JavaScript, la página del plan pide la redacción aparte.</p>{% include "consola/parciales/definicion.html" with metrica=metricas.guia_redaccion %}</dd></div>
+</dl>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-ap"><h2 id="t-ap" class="tarjeta-titulo mb-3">Desde qué botón se abre</h2>{% include "consola/parciales/ranking.html" with filas=datos.aperturas titulo="Aperturas por botón" columna="Botón" vacio="Sin aperturas en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-gr"><h2 id="t-gr" class="tarjeta-titulo mb-3">Gravedad de los planes</h2>{% include "consola/parciales/ranking.html" with filas=datos.planes titulo="Planes por gravedad" columna="Gravedad" vacio="Sin planes en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-ca"><h2 id="t-ca" class="tarjeta-titulo">Canales oficiales en los planes</h2><p class="tarjeta-nota mb-3">Si el plan pudo dar un canal aprobado y vigente de la entidad. Sin canal, manda al reverso de la tarjeta o a la app oficial.</p>{% include "consola/parciales/ranking.html" with filas=datos.canal titulo="Planes por canal" columna="Canal" vacio="Sin planes en el período." %}
+    <p class="tarjeta-nota mt-3">Catálogo ahora: {{ datos.canales.vigentes }} canal{{ datos.canales.vigentes|pluralize:"es" }} vigente{{ datos.canales.vigentes|pluralize }} en {{ datos.canales.marcas_con_canal }} de {{ datos.canales.marcas_activas }} marcas activas; {{ datos.canales.pendientes }} pendiente{{ datos.canales.pendientes|pluralize }} de aprobación, {{ datos.canales.vencidos }} vencido{{ datos.canales.vencidos|pluralize }} y {{ datos.canales.por_vencer }} por vencer en 30 días.{% if es_administrador %} <a href="{% url 'admin:consola_catalogo' %}">Ver el catálogo</a>{% endif %}</p></section>
+  <section class="tarjeta" aria-labelledby="t-re"><h2 id="t-re" class="tarjeta-titulo">De dónde salió la redacción</h2>
+    <p class="tarjeta-nota mb-3">Modelo {% if datos.ia.encendida and datos.ia.modelo_configurado %}encendido para la guía{% elif datos.ia.encendida %}encendido para la guía pero sin servidor configurado{% else %}apagado para la guía (ALERTA_GUIA_IA){% endif %}. Usó {{ datos.ia.usado_hoy }} de {{ datos.ia.tope_diario }} consultas de hoy{% if datos.ia.solo_despierto %}; solo lo usa si ya está despierto{% endif %}.</p>
+    {% include "consola/parciales/ranking.html" with filas=datos.redaccion titulo="Redacción por fuente" columna="Fuente" vacio="Sin redacciones en el período." %}
+    {% if datos.motivos %}<h3 class="mt-4 mb-2 text-[0.875rem] font-medium">Por qué siguió con las reglas</h3>{% include "consola/parciales/ranking.html" with filas=datos.motivos titulo="Motivos" columna="Motivo" %}{% endif %}
+  </section>
+</div>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-dias"><h2 id="t-dias" class="sr-only">Aperturas por día</h2>{% include "consola/parciales/grafico_linea.html" with g=g_linea titulo="Aperturas de la guía por día" %}</section>
+  <section class="tarjeta" aria-labelledby="t-otros"><h2 id="t-otros" class="tarjeta-titulo mb-3">Tiempos y errores</h2>
+    <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Tiempo de las consultas al modelo</caption><thead><tr><th scope="col">Tiempo del modelo</th><th class="numero" scope="col">Redacciones</th></tr></thead><tbody>{% for t in datos.tiempos %}<tr><td>{{ t.tramo }}</td><td class="numero">{{ t.cantidad }}</td></tr>{% endfor %}</tbody></table></div>
+    <ul class="mt-3 space-y-1 text-[0.875rem]"><li>{{ datos.vencidos|miles }} contexto{{ datos.vencidos|pluralize }} vencido{{ datos.vencidos|pluralize }} (la página del resultado tenía más de 12 horas).</li><li>{{ datos.invalidas|miles }} envío{{ datos.invalidas|pluralize }} con respuestas fuera de la lista.</li><li>{{ datos.detalle|miles }} vez{{ datos.detalle|pluralize:"ces" }} se pidieron preguntas de detalle.</li></ul>
+  </section>
+</div>
+{% endblock %}

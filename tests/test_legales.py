@@ -34,7 +34,8 @@ def test_las_paginas_de_texto_no_reciben_datos(client, nombre):
 def test_la_privacidad_dice_que_guarda_que_no_y_a_quien_consulta(client):
     html = client.get(reverse("privacidad")).content.decode()
     for texto in ("Qué guardamos", "Lo que nunca guardamos", "Por cuánto tiempo",
-                  "A quién consultamos", "Ley N.° 29733", "solo si el resultado es Peligroso"):
+                  "A quién consultamos", "Ley N.° 29733", "solo si el resultado es Peligroso",
+                  "La dirección completa de cada enlace", "Solo la ve el equipo administrador"):
         assert texto in html
     # Cada servicio externo figura con lo que recibe.
     for servicio in ("Google Safe Browsing", "VirusTotal", "urlscan.io", "URLhaus", "PhishTank",

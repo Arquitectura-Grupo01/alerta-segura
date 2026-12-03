@@ -35,8 +35,8 @@ El modelo multimodal:
 
 La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bloqueo tras 5 intentos, sesión de 30 minutos y roles Analista y Administrador:
 
-- Panel de estadísticas con los análisis por día, nivel, tipo de entrada, modalidad y departamento, los reportes pendientes, el estado de las fuentes y las campañas activas.
-- Cola de curación de reportes, invalidación de resultados por dominio y consulta de la auditoría, que es de solo agregar.
+- Consola propia con Tailwind CSS ([docs/consola.md](docs/consola.md)): resumen con comparación contra el período anterior, explorador de análisis con filtros combinables, orden, columnas y detalle, y secciones de direcciones, QR, capturas, textos, guía personalizada, amenazas y operación. Cada gráfico tiene su tabla y lleva a las filas que cuenta. Exporta CSV, Excel e informe imprimible. Qué significa cada cifra está en [docs/consola-metricas.md](docs/consola-metricas.md).
+- Cola de revisión de reportes, invalidación de resultados por dominio y consulta de la auditoría, que es de solo agregar.
 - Catálogo de marcas y dominios oficiales, con aprobación por TOTP e historial.
 - Reglas del motor con versiones: una versión candidata se edita, se simula contra los análisis guardados y se activa con TOTP. Cada veredicto guarda su versión.
 - Campañas: desde Ten cuidado, los análisis parecidos (misma web, mismo patrón de dirección, misma marca imitada o texto casi igual por simhash) se agrupan solos. Un analista fusiona o separa campañas con una justificación que queda en la auditoría.
@@ -44,7 +44,7 @@ La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bl
 
 Datos y seguridad:
 
-- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La URL solo con Peligroso o Peligro alto, en su forma mínima y con la huella de la completa. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
+- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La dirección de cada enlace se guarda completa, la recibida y la final, con cualquier nivel, y solo la ve un administrador; las tablas y exportaciones normales usan su forma mínima, que se guarda con Peligroso o Peligro alto. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
 - El departamento sale de la IP con la base local de DB-IP, en memoria, sin guardar la IP.
 - Capa de entrada con rate limit por IP (30 análisis cada 10 minutos, con HMAC de la IP), tope de 5 MB por solicitud, CSRF, CSP sin código en línea, cabeceras de seguridad y `Server-Timing` con la duración de cada solicitud.
 - `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
@@ -78,7 +78,8 @@ Monolito modular en Django 5.2: una sola aplicación, una sola imagen Docker y s
 | `inteligencia` | Un adaptador por proveedor de Threat Intelligence, con timeout por fuente y circuit breaker | Interfaz común y seis fuentes externas |
 | `motor` | Motor de riesgo, motor de explicación y base de reputación propia | Riesgo con reglas versionadas (`versiones.py`), explicación de enlaces y de contenido, reputación propia |
 | `catalogo` | Marcas peruanas, dominios oficiales y variantes de suplantación, con versiones | Marcas y dominios oficiales, con aprobación por TOTP y auditoría |
-| `curacion` | Cola de reportes, campañas e invalidación de resultados | Cola, invalidación, campañas, panel de estadísticas y purga por retención |
+| `curacion` | Cola de reportes, campañas e invalidación de resultados | Cola, invalidación, campañas y purga por retención |
+| `consola` | Pantallas propias de la consola interna | Resumen, explorador, secciones, exportaciones y diccionario de métricas |
 
 `inteligencia` no tiene modelos y no está en `INSTALLED_APPS`.
 
@@ -287,7 +288,8 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 ├── core/                   # capa de entrada, salud, auditoría, enmascarado, política de salida (net.py)
 ├── analisis/               # orquestador y analizadores de enlaces, imágenes, QR y texto
 ├── catalogo/               # marcas peruanas y dominios oficiales
-├── curacion/               # cola de reportes, campañas, invalidación, panel y retención
+├── curacion/               # cola de reportes, campañas, invalidación y retención
+├── consola/                # pantallas de la consola interna, métricas y exportaciones
 ├── inteligencia/           # interfaz común y un archivo por fuente externa
 ├── motor/                  # motor de riesgo con versiones, explicación y reputación propia
 ├── infra/inferencia/       # servidor de inferencia: Ollama y proxy Caddy
@@ -298,6 +300,8 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 │   ├── pruebas-seguridad.md  # cada caso de seguridad con su test (tarea 57)
 │   ├── plan.md             # tareas numeradas en orden de implementación
 │   ├── decisiones.md       # decisiones del equipo y pendientes
+│   ├── consola.md          # cómo está hecha la consola y cómo se mantiene
+│   ├── consola-metricas.md # qué significa cada cifra de la consola
 │   └── incidentes.md       # respuesta a incidentes y restauración de la base
 ├── scripts/
 │   ├── accesibilidad/      # revisión con axe-core del job de accesibilidad

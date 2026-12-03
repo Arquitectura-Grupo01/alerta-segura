@@ -1,0 +1,14 @@
+{% load consola %}
+{% if filas %}
+<ul class="barras">
+  {% for fila in filas %}
+  <li class="barra-fila">
+    <span class="barra-etiqueta">{% if fila.enlace %}<a href="{{ url_explorador }}?{{ fila.enlace }}">{{ fila.etiqueta }}</a>{% else %}{{ fila.etiqueta }}{% endif %}</span>
+    <span class="barra-valor">{{ fila.valor|miles }}{% if fila.porcentaje is not None and con_porcentaje %} <span class="tenue">({{ fila.porcentaje|pct }})</span>{% endif %}</span>
+    <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="barra-fondo" x="0" y="0" width="100" height="6" rx="3"/>{% if fila.largo %}<rect class="tramo-{{ fila.clase }}" x="0" y="0" width="{{ fila.largo }}" height="6" rx="3"/>{% endif %}</svg>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="vacio">{{ vacio|default:"Sin datos en este período con estos filtros." }}</p>
+{% endif %}

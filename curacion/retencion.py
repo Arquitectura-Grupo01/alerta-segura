@@ -6,7 +6,7 @@ pendiente en la cola. Los plazos y el borrado en lotes están en core/retencion.
 """
 from django.db.models import Q
 
-from analisis.models import Analisis
+from analisis.models import Analisis, Direccion
 from core import retencion
 from core.retencion import DIAS_ANALISIS, DIAS_REPORTES_RESUELTOS, borrar_en_lotes, limite
 
@@ -42,7 +42,21 @@ def _vencidos(ahora):
 
 
 def contar(ahora) -> dict:
-    return {nombre: consulta().count() for nombre, consulta in _vencidos(ahora).items()}
+    totales = {nombre: consulta().count() for nombre, consulta in _vencidos(ahora).items()}
+    quedan = Analisis.objects.exclude(pk__in=_analisis_vencidos(ahora).values("pk"))
+    totales["direcciones"] = direcciones_huerfanas(quedan).count()
+    return totales
+
+
+def direcciones_huerfanas(analisis=None):
+    """Direcciones completas que no usa ninguno de `analisis` (por defecto, todos). Una
+    dirección se borra con el último análisis que la usaba."""
+    analisis = Analisis.objects.all() if analisis is None else analisis
+    return Direccion.objects.exclude(
+        pk__in=analisis.filter(direccion_recibida__isnull=False).values("direccion_recibida")
+    ).exclude(
+        pk__in=analisis.filter(direccion_final__isnull=False).values("direccion_final")
+    )
 
 
 def purgar(ahora) -> dict:
@@ -62,4 +76,12 @@ def purgar(ahora) -> dict:
             return len(ids)
 
         totales[nombre] = borrar_en_lotes(lote)
+
+    def lote_direcciones():
+        ids = list(direcciones_huerfanas().order_by("pk").values_list("pk", flat=True)[
+            : retencion.LOTE])
+        Direccion.objects.filter(pk__in=ids).delete()
+        return len(ids)
+
+    totales["direcciones"] = borrar_en_lotes(lote_direcciones)
     return totales

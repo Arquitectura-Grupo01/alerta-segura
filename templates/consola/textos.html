@@ -1,0 +1,24 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block acciones %}<a class="boton" href="{{ url_explorador }}?{{ datos.filtros.enlace }}">Abrir en el explorador</a>{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Mensajes analizados</dt><dd><span class="cifra-valor">{{ datos.total|miles }}</span><p class="tarjeta-nota">{{ datos.con_categoria|miles }} con alguna señal de engaño.</p></dd></div>
+  <div class="cifra"><dt>Con enlaces</dt><dd><span class="cifra-valor">{{ datos.enlaces.consultas_con_enlaces|miles }}</span><p class="tarjeta-nota">{{ datos.enlaces.total|miles }} enlace{{ datos.enlaces.total|pluralize }} sacado{{ datos.enlaces.total|pluralize }} de los mensajes.</p></dd></div>
+  <div class="cifra"><dt>Peligroso o más</dt><dd><span class="cifra-valor">{{ datos.distribucion.niveles.2.cantidad|add:datos.distribucion.niveles.3.cantidad|miles }}</span><p class="cifra-pie"><a href="{{ url_explorador }}?{% con datos.filtros nivel='riesgo' %}">Ver estos mensajes</a></p></dd></div>
+  <div class="cifra"><dt>Revisados por el modelo</dt><dd><span class="cifra-valor">{{ datos.modelo.pedidos|miles }}</span><p class="tarjeta-nota">Solo los de 8 palabras o más en los que las reglas no vieron nada.</p></dd></div>
+</dl>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-cat"><h2 id="t-cat" class="tarjeta-titulo">Qué hacen los mensajes</h2><p class="tarjeta-nota mb-3">Categorías que encontraron las reglas. Un mensaje puede tener varias.</p>{% include "consola/parciales/ranking.html" with filas=datos.categorias titulo="Categorías" columna="Categoría" vacio="Ningún mensaje con señales en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-mod"><h2 id="t-mod" class="tarjeta-titulo">Modalidades peruanas</h2><p class="tarjeta-nota mb-3">Patrones como el yapeo por error o el código de WhatsApp.</p>{% include "consola/parciales/ranking.html" with filas=datos.patrones titulo="Modalidades" columna="Modalidad" vacio="Ninguna modalidad conocida en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-marcas"><h2 id="t-marcas" class="tarjeta-titulo">Entidades nombradas</h2><p class="tarjeta-nota mb-3">Marcas del catálogo que aparecen en el texto. Nombrar no es imitar: la imitación sale en Amenazas.</p>{% include "consola/parciales/ranking.html" with filas=datos.marcas titulo="Entidades" columna="Entidad" vacio="Ningún mensaje nombró una marca del catálogo." %}</section>
+  <section class="tarjeta" aria-labelledby="t-reglas"><h2 id="t-reglas" class="tarjeta-titulo mb-3">Reglas que se activaron</h2>{% include "consola/parciales/ranking.html" with filas=datos.reglas titulo="Reglas" columna="Regla" vacio="Ninguna regla de piso se activó." %}</section>
+</div>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-res"><h2 id="t-res" class="tarjeta-titulo mb-3">Resultados y estados</h2>{% include "consola/parciales/distribucion.html" with d=datos.distribucion titulo="Resultados de los mensajes" %}</section>
+  <section class="tarjeta" aria-labelledby="t-enl"><h2 id="t-enl" class="tarjeta-titulo mb-3">Resultados de sus enlaces</h2>{% include "consola/parciales/distribucion.html" with d=datos.enlaces titulo="Resultados de los enlaces de los mensajes" %}</section>
+</div>
+<section class="seccion tarjeta" aria-labelledby="t-dias"><h2 id="t-dias" class="sr-only">Por día</h2>{% include "consola/parciales/grafico_apiladas.html" with g=g_apiladas titulo="Mensajes por día y resultado" %}</section>
+{% endblock %}

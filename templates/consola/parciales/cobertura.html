@@ -1,0 +1,5 @@
+{% if cobertura.estado == "no_medido" %}
+<p class="aviso">Todavía no se medía en este período.{% if cobertura.desde %} Los contadores empiezan el {{ cobertura.desde|date:"j \d\e F \d\e Y" }}.{% else %} Los contadores empiezan con el primer evento después de instalar esta versión.{% endif %} Un cero aquí no significa que no pasó nada.</p>
+{% elif cobertura.estado == "parcial" %}
+<p class="aviso">Medido desde el {{ cobertura.desde|date:"j \d\e F \d\e Y" }}: los días anteriores del período no tienen datos.</p>
+{% endif %}

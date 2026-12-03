@@ -70,7 +70,7 @@ def analizar(client, enlace):
 
 # --- Tarea 15: qué se guarda de cada análisis -------------------------------
 
-def test_un_analisis_que_no_es_peligroso_guarda_solo_el_dominio(client):
+def test_un_analisis_que_no_es_peligroso_guarda_en_el_registro_solo_el_dominio(client):
     analizar(client, URL)
     guardado = Analisis.objects.get()
     assert guardado.dominio == "ejemplo.pe"
@@ -78,6 +78,9 @@ def test_un_analisis_que_no_es_peligroso_guarda_solo_el_dominio(client):
     assert guardado.nivel < Nivel.PELIGROSO
     todo = " ".join(str(valor) for valor in vars(guardado).values())
     assert "abc123" not in todo and "confirmar" not in todo
+    # La dirección completa va aparte, a la tabla que solo ve el administrador
+    # (decisión del 2026-12-03; tests/test_consola_direcciones.py).
+    assert guardado.direccion_recibida.url == URL
 
 
 def test_un_analisis_peligroso_guarda_la_url_minima_y_su_huella(client, fuente):

@@ -96,7 +96,7 @@ def pendientes_de(dominio):
     """Los reportes y pedidos de revisión pendientes de una web."""
     reportes = ReporteDesacuerdo.objects.filter(
         estado=ReporteDesacuerdo.Estado.PENDIENTE, analisis__dominio=dominio,
-    ).select_related("analisis")
+    ).select_related("analisis", "analisis__direccion_recibida")
     solicitudes = SolicitudRevision.objects.filter(
         estado=SolicitudRevision.Estado.PENDIENTE, dominio=dominio,
     )
@@ -124,12 +124,10 @@ def resolver_caso(*, dominio, decision, solo_direcciones, justificacion, usuario
         solicitudes = list(solicitudes.select_for_update())
         if not reportes and not solicitudes:
             raise ValidationError("Este caso ya no tiene pendientes.")
-        # Un análisis guarda la forma mínima de la dirección y la huella de la completa. Uno
-        # anterior a la huella guardaba la dirección completa: su huella sale de ella.
-        urls = sorted({
-            r.analisis.huella_url or reputacion.huella(r.analisis.url)
-            for r in reportes if r.analisis.huella_url or r.analisis.url
-        })
+        # La huella de la dirección normalizada: la de `huella_url` (Peligroso o más), la de la
+        # dirección completa guardada desde el 2026-12-03 (cualquier nivel) o, en un análisis
+        # anterior a la huella, la de la dirección que guardaba entera.
+        urls = sorted({huella for r in reportes if (huella := _huella_de(r.analisis))})
         if solo_direcciones and decision != Decision.DESCARTAR and not urls:
             raise ValidationError(
                 "No hay direcciones guardadas para este caso: decide sobre toda la web."
@@ -155,6 +153,14 @@ def resolver_caso(*, dominio, decision, solo_direcciones, justificacion, usuario
         }
         ReporteDesacuerdo.objects.filter(pk__in=[r.pk for r in reportes]).update(**resolucion)
         SolicitudRevision.objects.filter(pk__in=[s.pk for s in solicitudes]).update(**resolucion)
+
+
+def _huella_de(analisis) -> str:
+    if analisis.huella_url:
+        return analisis.huella_url
+    if analisis.direccion_recibida_id and analisis.direccion_recibida.huella_normalizada:
+        return analisis.direccion_recibida.huella_normalizada
+    return reputacion.huella(analisis.url) if analisis.url else ""
 
 
 def cola():

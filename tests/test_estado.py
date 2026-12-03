@@ -6,7 +6,8 @@ import pytest
 from django.urls import reverse
 
 from analisis.models import Analisis
-from curacion import estadisticas
+from consola import metricas
+from consola.filtros import Filtros
 from curacion.campanas import puede_agrupar
 from motor import estado as e
 from motor.estado import Estado, estado_de_enlace, nivel_por_evidencia, nivel_visible
@@ -142,18 +143,13 @@ def test_las_estadisticas_de_riesgo_no_cuentan_los_analisis_sin_nivel():
         tipo_entrada=Analisis.Tipo.ENLACE, dominio="malo.example", nivel=Nivel.PELIGROSO,
         puntaje=70, cobertura=90, version_reglas="3", senales={},
     )
-    resumen = estadisticas.resumen(Analisis.objects.all())
-    assert resumen["total"] == 3
-    assert resumen["evaluados"] == 1
-    assert resumen["sin_nivel"] == 2
+    resumen = metricas.resumen(Filtros.por_defecto())
+    assert resumen["actual"]["consultas"] == 3
+    assert resumen["actual"]["con_nivel"] == 1
+    assert resumen["actual"]["sin_nivel"] == 2
     # El único con nivel es Peligroso: 100 % de los evaluados, no 33 % del total.
-    assert resumen["porcentaje_riesgosos"] == 100
-    assert resumen["puntaje_promedio"] == 70
-    assert {fila["estado"] for fila in resumen["sin_nivel_por_estado"]} == {
-        "no_encontrado", "irrelevante",
-    }
-    dominios = [fila["dominio"] for fila in estadisticas.top_dominios(Analisis.objects.all())]
-    assert dominios == ["malo.example"]
+    assert resumen["porcentaje_riesgo"] == 100
+    assert {fila["estado"] for fila in resumen["sin_nivel"]} == {"no_encontrado", "irrelevante"}
 
 
 @pytest.mark.django_db

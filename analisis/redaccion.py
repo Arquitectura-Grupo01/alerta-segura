@@ -211,6 +211,8 @@ class Redaccion:
     # Con la fuente REGLAS, por qué no se usó el modelo; vacío si no se intentó.
     motivo: str = ""
     segundos: float = 0.0
+    # La elección del modelo vino de la caché técnica, sin consultarlo otra vez.
+    desde_cache: bool = False
 
 
 def hechos_de(contexto: Contexto, respuestas: Respuestas, plan: Plan) -> Hechos:
@@ -401,7 +403,8 @@ def redactar(contexto: Contexto, respuestas: Respuestas, plan: Plan) -> Redaccio
     guardada = cache.get(clave)
     if isinstance(guardada, dict):
         try:
-            return _armar(guardada, explicaciones, opcionales, vigilar, MODELO)
+            redaccion = _armar(guardada, explicaciones, opcionales, vigilar, MODELO)
+            return Redaccion(**{**redaccion.__dict__, "desde_cache": True})
         except (KeyError, TypeError, ValueError):
             cache.delete(clave)
     # Doble clic o dos pestañas con el mismo caso: una sola consulta en curso.

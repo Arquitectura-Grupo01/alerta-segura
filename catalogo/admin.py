@@ -12,7 +12,6 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
-from django.utils import timezone
 
 from . import canales, servicios
 from .formularios import (
@@ -394,34 +393,3 @@ class HistorialDominioAdmin(SoloLectura):
         "dominio_oficial", "dominio", "fuente_verificacion", "fecha_verificacion", "estado",
         "solicitado_por", "aprobado_por", "aprobado_en", "accion", "usuario", "fecha", "motivo",
     )
-
-
-def _acceso_catalogo(request):
-    if not request.user.has_perm("catalogo.view_marca"):
-        return None
-    pendientes = DominioOficial.objects.filter(estado=DominioOficial.Estado.PENDIENTE).count()
-    return {
-        "titulo": "Catálogo de marcas",
-        "cifra": pendientes,
-        "descripcion": "Dominios oficiales que esperan la aprobación de otro administrador.",
-        "url": reverse("admin:catalogo_dominiooficial_changelist") + "?estado__exact=pendiente",
-    }
-
-
-def _acceso_canales(request):
-    if not request.user.has_perm("catalogo.view_canaloficial"):
-        return None
-    por_revisar = CanalOficial.objects.filter(
-        estado=CanalOficial.Estado.APROBADO, revisar_antes__lt=timezone.localdate()
-    ).count() + CanalOficial.objects.filter(estado=CanalOficial.Estado.PENDIENTE).count()
-    return {
-        "titulo": "Canales oficiales",
-        "cifra": por_revisar,
-        "descripcion": "Teléfonos y apps de la guía pendientes de aprobación o vencidos. Un "
-                       "canal vencido no se muestra como confirmado.",
-        "url": reverse("admin:catalogo_canaloficial_changelist"),
-    }
-
-
-admin.site.agregar_acceso(_acceso_catalogo, orden=50)
-admin.site.agregar_acceso(_acceso_canales, orden=51)

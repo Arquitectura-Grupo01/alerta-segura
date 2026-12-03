@@ -1,0 +1,13 @@
+{% if metrica %}
+<details class="definicion">
+  <summary>Cómo se calcula</summary>
+  <dl>
+    <dt>Responde</dt><dd>{{ metrica.pregunta }}</dd>
+    <dt>Se cuenta</dt><dd>{{ metrica.unidad|capfirst }}. {{ metrica.formula }}.</dd>
+    <dt>Denominador</dt><dd>{{ metrica.denominador }}</dd>
+    <dt>Fuente</dt><dd class="mono">{{ metrica.fuente }}</dd>
+    <dt>Límites</dt><dd>{{ metrica.limitaciones }}</dd>
+    <dt>Desde</dt><dd>{{ metrica.desde }}</dd>
+  </dl>
+</details>
+{% endif %}

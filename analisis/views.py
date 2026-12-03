@@ -1,3 +1,5 @@
+import time
+
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
@@ -18,6 +20,7 @@ from analisis.orquestador import (
     senales_de,
 )
 from catalogo.models import CanalOficial
+from core import contadores
 from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
 from core.ubicacion import departamento_de
@@ -60,13 +63,17 @@ def analizar(request):
         return _volver_al_inicio(request, str(error), texto, estado=400)
     # Muchas direcciones de una misma web desde un mismo origen: la cola lo muestra.
     anotar_consulta(request, enlace.dominio, enlace.url)
+    inicio = time.monotonic()
     try:
         # La IP solo se usa aquí, en memoria, para estimar el departamento.
         analisis = analizar_enlace(enlace, departamento_de(ip_del_cliente(request)))
     except Ocupado:
+        contadores.sumar("analisis_ocupado")
         respuesta = _volver_al_inicio(request, OCUPADO, texto, estado=503)
         respuesta["Retry-After"] = str(ESPERA_SI_OCUPADO_SEGUNDOS)
         return respuesta
+    evento = "tiempo_enlace_cache" if analisis.desde_cache else "tiempo_enlace"
+    contadores.sumar(evento, contadores.tramo(time.monotonic() - inicio))
     return redirect("resultado", publico=analisis.publico)
 
 
@@ -85,10 +92,12 @@ def analizar_imagen(request):
         if archivo.size > MAX_BYTES_IMAGEN:
             raise ImagenInvalida("La imagen pesa más de 5 MB. Sube una captura de pantalla.")
         datos = archivo.read(MAX_BYTES_IMAGEN + 1)
+        inicio = time.monotonic()
         # La IP solo se usa aquí, en memoria, para estimar el departamento.
         analisis = analisis_de_contenido.analizar_imagen(
             datos, departamento_de(ip_del_cliente(request))
         )
+        contadores.sumar("tiempo_imagen", contadores.tramo(time.monotonic() - inicio))
     except ImagenInvalida as error:
         # Los mensajes de ImagenInvalida están escritos para la persona.
         return _volver_al_inicio(request, "", "", estado=400, error_imagen=str(error))
@@ -109,9 +118,11 @@ def analizar_texto(request):
             request, "", "", estado=400, error_texto=TEXTO_LARGO,
             texto=texto[:LARGO_MAXIMO_TEXTO],
         )
+    inicio = time.monotonic()
     analisis = analisis_de_contenido.analizar_mensaje(
         texto, departamento_de(ip_del_cliente(request))
     )
+    contadores.sumar("tiempo_texto", contadores.tramo(time.monotonic() - inicio))
     return redirect("resultado", publico=analisis.publico)
 
 
