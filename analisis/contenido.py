@@ -16,7 +16,9 @@ Estado y nivel (`motor.estado`). Que algo no se pueda analizar no es evidencia d
   sin nivel, como un dominio que no existe, no cuenta; si ninguno tiene nivel y no hay
   otra evidencia, el contenido toma el estado de su enlace.
 El modelo nunca baja un nivel ni descarta lo que encontraron las reglas, un QR o un enlace:
-lo que diga de la imagen solo sirve cuando no hay nada de eso.
+lo que diga de la imagen solo sirve cuando no hay nada de eso. Tampoco sube uno por su
+cuenta: su opinión no es evidencia. Un QR es un medio de transporte: con solo un enlace,
+vale lo mismo que ese enlace pegado.
 
 Qué se guarda: una fila de `Analisis` con códigos y cantidades, la huella del texto
 enmascarado si el resultado tiene nivel, y los enlaces como filas propias con `origen`.
@@ -26,6 +28,7 @@ detalle de las fuentes.
 """
 
 import logging
+import re
 import time
 from dataclasses import asdict
 
@@ -38,7 +41,7 @@ from analisis.huella import simhash
 from analisis.imagen import preparar
 from analisis.models import Analisis
 from analisis.normalizacion import URLInvalida, normalizar
-from analisis.orquestador import Ocupado, analizar_enlace
+from analisis.orquestador import Ocupado, analizar_enlace, recurso_de
 from analisis.texto import PUNTAJE_MARCA, ResultadoTexto, analizar_texto, extraer_enlaces
 from catalogo.models import DominioOficial
 from core.enmascarado import enmascarar
@@ -86,6 +89,15 @@ VISUALES_EN_UNA_FOTO = frozenset({"aspecto_de_web_oficial", "comprobante_de_pago
 PESO_DEL_ESTADO = (
     Estado.NO_ENCONTRADO, Estado.NO_DISPONIBLE, Estado.INACCESIBLE, Estado.INSUFICIENTE,
 )
+# Un QR de texto que empieza con un esquema, como bitcoin:, upi://, WIFI:, tel: o intent://,
+# no es un mensaje para leer: abre otra app para pagar, llamar, conectarse o abrir una web
+# que no revisamos. Como un pago, nunca queda sin nivel. Solo cuentan «algo://» y los
+# esquemas conocidos: un texto como «Hora:5pm» o «BCP:Su cuenta» se lee como un mensaje.
+ABRE_OTRA_APP = re.compile(
+    r"^(?:[a-z][a-z0-9+.-]*://|begin:vcard|(?:bitcoin|ethereum|litecoin|lightning|upi|wifi|smsto|sms|mms"
+    r"|tel|mailto|matmsg|mecard|geo|market|otpauth|intent|whatsapp|tg):)",
+    re.IGNORECASE,
+)
 
 
 def analizar_imagen(datos: bytes, departamento: str = "") -> Analisis:
@@ -116,8 +128,12 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
     # La misma versión para el texto y para sus enlaces, leída una vez.
     reglas_activas = version_activa()
     marcas = marcas_del_catalogo()
-    reglas = analizar_texto(texto, marcas) if texto.strip() else None
-    direcciones = list(dict.fromkeys([*enlaces_qr, *(extraer_enlaces(texto) if texto else ())]))
+    # Un QR que trae un texto, y no un enlace ni un pago, se lee como un mensaje pegado:
+    # pasa por las mismas reglas y sus enlaces se revisan.
+    textos_qr = [codigo.texto for codigo in codigos if codigo.tipo == qr.TEXTO]
+    leido = "\n".join(parte for parte in (texto, *textos_qr) if parte)
+    reglas = analizar_texto(leido, marcas) if leido.strip() else None
+    direcciones = list(dict.fromkeys([*enlaces_qr, *(extraer_enlaces(leido) if leido else ())]))
     if (
         tipo == TEXTO
         and not direcciones
@@ -146,6 +162,7 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
         or _comprobante_visto(revision),
         "telefonos": reglas.telefonos if reglas else 0,
         "qr": [codigo.tipo for codigo in codigos],
+        "qr_abre_app": _abre_otra_app(codigos),
         "enlaces_sin_analizar": sin_analizar,
         "aporte_modelo": _aporte(tipo, revision),
         # El texto o la imagen traen evidencia propia: su veredicto cuenta para el nivel.
@@ -169,7 +186,7 @@ def _analizar(tipo, texto, enlaces_qr, codigos, revision, inicio, departamento) 
             senales=senales_guardadas,
             reglas=list(propio.reglas) if propio else [],
             # Sin nivel no hay campaña que agrupar: la huella no se guarda.
-            huella=simhash(texto) if texto and nivel is not None else None,
+            huella=simhash(leido) if leido and nivel is not None else None,
             marca_suplantada=marcas_vistas[0] if valor_marca == 60 and marcas_vistas else "",
             contenido=contenido,
         )
@@ -229,39 +246,41 @@ def _nivel(
 
 
 def hallazgos_de_reglas(reglas: ResultadoTexto | None) -> bool:
-    """Las reglas del texto encontraron algo. Un teléfono solo no es un hallazgo."""
+    """Las reglas del texto encontraron algo.
+
+    Un teléfono solo no es un hallazgo, ni una marca nombrada junto a su web oficial.
+    """
+    return bool(reglas and (_senales_del_texto(reglas) or reglas.marca == PUNTAJE_MARCA))
+
+
+def _senales_del_texto(reglas: ResultadoTexto) -> bool:
+    """Lo que las reglas vieron en el texto, sin contar la marca."""
     return bool(
-        reglas
-        and (
-            reglas.categorias
-            or reglas.patrones
-            or reglas.marca is not None
-            or reglas.constancia_de_pago
-            or reglas.instrucciones_ocultas
-        )
+        reglas.categorias
+        or reglas.patrones
+        or reglas.constancia_de_pago
+        or reglas.instrucciones_ocultas
     )
 
 
 def _evidencia_del_modelo(tipo: str, revision: modelo.Revision | None) -> bool:
     """El modelo vio algo del contenido que suele usar una estafa.
 
-    En un mensaje pegado solo valen los indicadores con su cita. En una imagen además lo
-    visual y su opinión alta o media; si el modelo la llama foto o meme, un logo no basta.
+    Vale un indicador con su cita en el texto. En una captura además lo visual, como un
+    formulario o un comprobante; si el modelo la llama foto o meme, un logo no basta. Su
+    opinión del riesgo nunca es evidencia: sin nada que la sostenga, el modelo decidiría
+    solo el nivel. En un QR tampoco vale lo visual: el modelo no lee el código y solo ve
+    su dibujo. Lo que trae lo lee zxing-cpp y su enlace pasa por el análisis completo.
     """
     if revision is None or revision.estado != modelo.OK:
         return False
     codigos = set(revision.codigos)
     citados = bool(codigos & set(modelo.INDICADORES_DE_TEXTO))
-    if tipo == TEXTO:
+    if tipo != CAPTURA:
         return citados
     en_una_foto = revision.tipo in modelo.TIPOS_SIN_RELACION
     visuales = VISUALES_EN_UNA_FOTO if en_una_foto else VISUALES_CON_EVIDENCIA
-    return bool(
-        citados
-        or codigos & visuales
-        or revision.tipo == "comprobante"
-        or revision.riesgo in ("alto", "medio")
-    )
+    return bool(citados or codigos & visuales or revision.tipo == "comprobante")
 
 
 def _estado(
@@ -272,13 +291,22 @@ def _estado(
     leida = revision is not None and revision.estado == modelo.OK
     clase = revision.tipo if leida else ""
     en_una_foto = clase in modelo.TIPOS_SIN_RELACION
-    marca = valor_marca is not None and not (marca_del_modelo and en_una_foto)
-    evidencia = hallazgos_de_reglas(reglas) or marca or _evidencia_del_modelo(tipo, revision)
+    # Una marca es evidencia si aparece sin su web oficial, mirada donde termina cada
+    # enlace. Con su web oficial no dice nada del riesgo: un mensaje con un video de
+    # YouTube no se vuelve seguro ni sospechoso por nombrar a YouTube.
+    marca = valor_marca == PUNTAJE_MARCA and not (marca_del_modelo and en_una_foto)
+    evidencia = bool(
+        (reglas is not None and _senales_del_texto(reglas))
+        or marca
+        or _evidencia_del_modelo(tipo, revision)
+    )
+    pagos = any(codigo.tipo == qr.PAGO for codigo in codigos) or _abre_otra_app(codigos)
     if tipo != TEXTO and not leida and not codigos:
         # Sin el modelo no hay transcripción ni enlaces: no hay nada que decir de la imagen.
         return Estado.INSUFICIENTE, False
-    if not (evidencia or codigos or direcciones or sin_analizar):
-        if tipo == TEXTO:
+    if not (evidencia or pagos or direcciones or sin_analizar):
+        # Un QR que se leyó y solo trae un texto sin hallazgos es como ese texto pegado.
+        if tipo == TEXTO or codigos:
             return Estado.IRRELEVANTE, False
         if _no_se_leyo(clase, texto, revision):
             return Estado.INSUFICIENTE, False
@@ -286,9 +314,9 @@ def _estado(
             # Una «foto» con un texto largo: no se descarta, se evalúa ese texto.
             return Estado.PARCIAL, True
         return Estado.IRRELEVANTE, False
-    sin_veredicto = any(codigo.tipo != qr.ENLACE for codigo in codigos) or (
-        evidencia and reglas is None
-    )
+    # Un pago, o un QR que abre otra app, no se puede verificar, y la evidencia sin texto no
+    # tiene puntaje propio.
+    sin_veredicto = pagos or (evidencia and reglas is None)
     if (
         hijos
         and not evidencia
@@ -299,6 +327,12 @@ def _estado(
         return _estado_de_los_enlaces(hijos), False
     incompleto = bool(sin_analizar) or (tipo != TEXTO and (not leida or clase == "ilegible"))
     return (Estado.PARCIAL if incompleto else Estado.COMPLETO), evidencia
+
+
+def _abre_otra_app(codigos) -> bool:
+    return any(
+        codigo.tipo == qr.TEXTO and ABRE_OTRA_APP.match(codigo.texto) for codigo in codigos
+    )
 
 
 def _no_se_leyo(clase: str, texto: str, revision: modelo.Revision | None) -> bool:
@@ -324,10 +358,14 @@ def _peso_del_enlace(hijo: Analisis) -> int:
 
 
 def _aporte(tipo: str, revision: modelo.Revision | None) -> int:
-    """Puntos de la opinión del modelo. En un mensaje pegado, solo con alguna cita."""
+    """Puntos de la opinión del modelo. En un mensaje pegado o en un QR, solo con alguna cita.
+
+    Frente a un QR la opinión no dice nada del contenido: el modelo local da riesgo medio o
+    alto a cualquier código, aunque lleve a un video, y nunca lo cita.
+    """
     if revision is None:
         return 0
-    if tipo == TEXTO and not revision.indicadores:
+    if tipo in (TEXTO, QR) and not any(indicador.citado for indicador in revision.indicadores):
         return 0
     return revision.aporte
 
@@ -355,12 +393,14 @@ def contenido_para_explicar(analisis: Analisis) -> Contenido:
         telefonos=datos.get("telefonos", 0),
         enlaces=tuple(
             EnlaceVisto(
-                hijo.dominio, _nivel_del_enlace(hijo), hijo.estado, hijo.marca_suplantada
+                hijo.dominio, _nivel_del_enlace(hijo), hijo.estado, hijo.marca_suplantada,
+                recurso_de(hijo.contenido),
             )
             for hijo in analisis.enlaces.all()
         ),
         enlaces_sin_analizar=datos.get("enlaces_sin_analizar", 0),
         qr=tuple(datos.get("qr", ())),
+        qr_abre_app=datos.get("qr_abre_app", False),
         modelo=resumen.get("estado", ""),
         indicadores=tuple(resumen.get("indicadores", ())),
         riesgo_modelo=resumen.get("riesgo", ""),

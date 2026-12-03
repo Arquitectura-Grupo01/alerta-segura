@@ -12,6 +12,8 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_safe
 
+from core.guia.vista import contexto as contexto_de_la_guia
+
 
 @never_cache
 @require_GET
@@ -138,8 +140,12 @@ def service_worker(request):
 
 @require_GET
 def guia(request):
-    """Guía para quien ya hizo clic, dio datos o pagó. Texto fijo: no pide ni recibe datos."""
-    return render(request, "guia.html")
+    """Guía para quien ya hizo clic, dio datos o pagó. Texto fijo: no pide ni recibe datos.
+
+    El asistente corre en el navegador con los datos que van en la página: lo que la
+    persona elige no vuelve al servidor.
+    """
+    return render(request, "guia.html", contexto_de_la_guia())
 
 
 def _legal(plantilla):

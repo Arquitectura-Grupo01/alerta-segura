@@ -1718,6 +1718,468 @@ svg {
   .guia-volver .boton-analizar { width: auto; }
 }
 
+/* Guía interactiva (static/js/guia.js). Arriba el asistente, en un panel con borde de luz
+   porque es la herramienta de la página; debajo, la consulta rápida, que sin JavaScript es
+   todo lo que se ve. Texto de 18 px para que una persona mayor lo lea sin acercarse. */
+.guia-respuesta { font-size: 1.125rem; }
+
+.asistente-principal { max-width: 44rem; }
+
+.asistente {
+  margin-top: 40px;
+  padding: 28px 18px 32px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background:
+    linear-gradient(var(--superficie), var(--superficie)) padding-box,
+    var(--borde-luz) border-box;
+  box-shadow: 0 30px 70px -48px rgba(var(--luz), 0.2);
+}
+
+@media (min-width: 640px) {
+  .asistente { padding: 40px 40px 44px; }
+}
+
+@media (min-width: 1024px) {
+  .asistente { margin-top: 56px; padding: 48px 56px 56px; }
+
+  .asistente-paso {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+    gap: 56px;
+  }
+}
+
+.asistente-titulo {
+  font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+  scroll-margin-top: 24px;
+}
+
+.asistente-titulo:focus-visible { outline-offset: 8px; border-radius: 4px; }
+
+.asistente-ayuda {
+  max-width: 38rem;
+  margin-top: 14px;
+}
+
+.guia-opciones {
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linea);
+}
+
+.guia-opciones li { border-bottom: 1px solid var(--linea); }
+
+/* Cada opción es una fila completa: se pulsa en cualquier parte y avanza. */
+.guia-opcion {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: calc(100% + 24px);
+  min-height: 64px;
+  margin-inline: -12px;
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.guia-opcion svg { color: var(--secundario); transition: transform 0.2s var(--curva), color 0.15s; }
+
+.guia-opcion-texto {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.guia-opcion-titulo {
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.guia-opcion-elegida {
+  color: var(--cuerpo);
+  font-size: 1rem;
+}
+
+.guia-opcion:has(.guia-opcion-elegida) { box-shadow: inset 0 0 0 1px var(--secundario); }
+
+@media (hover: hover) {
+  .guia-opcion:hover {
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  .guia-opcion:hover svg { color: var(--texto); }
+
+  .guia-opcion:hover svg:last-child { transform: translateX(4px); }
+}
+
+.guia-opcion:focus-visible { outline-offset: -3px; }
+
+@media (min-width: 640px) {
+  .guia-opcion {
+    width: calc(100% + 40px);
+    min-height: 72px;
+    margin-inline: -20px;
+    padding-inline: 20px;
+  }
+
+  .guia-opcion-titulo { font-size: 1.25rem; }
+}
+
+.asistente-botones:empty { display: none; }
+
+.asistente-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+/* Lo elegido: debajo en el celular, al costado en pantallas anchas. */
+.asistente-lateral {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--linea);
+}
+
+@media (min-width: 1024px) {
+  .asistente-lateral {
+    margin-top: 0;
+    padding: 4px 0 0 40px;
+    border-top: 0;
+    border-left: 1px solid var(--linea);
+  }
+}
+
+.asistente-resumen-titulo {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.asistente-resumen { margin: 12px 0 0; }
+
+.asistente-resumen > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.asistente-resumen dt {
+  color: var(--cuerpo);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.asistente-resumen dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 0;
+  color: var(--texto);
+  line-height: 1.4;
+}
+
+.guia-cambiar {
+  flex: none;
+  min-height: 48px;
+  margin-right: -10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-decoration-color: var(--secundario);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.guia-cambiar:hover { background: rgba(255, 255, 255, 0.06); }
+
+.guia-alternativa { margin-top: 32px; }
+
+/* Acciones: numeradas de corrido en toda la situación, con la cifra colgada a la izquierda.
+   Al marcar una como hecha, la cifra pasa a ser una marca. */
+.guia-momento {
+  margin-top: 48px;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.asistente-resultado .asistente-principal { counter-reset: accion; }
+
+.guia-acciones {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linea);
+}
+
+.guia-accion {
+  position: relative;
+  padding: 24px 0 26px 36px;
+  border-bottom: 1px solid var(--linea);
+  counter-increment: accion;
+}
+
+.guia-accion::before {
+  content: counter(accion);
+  position: absolute;
+  top: 25px;
+  left: 0;
+  color: var(--secundario);
+  font-family: var(--mono);
+  font-size: 1.125rem;
+}
+
+.guia-accion.es-hecha::before { content: "\2713"; color: var(--texto); }
+
+@media (min-width: 640px) {
+  .guia-accion { padding-left: 56px; }
+}
+
+.guia-accion-titulo {
+  margin: 0;
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+/* Consulta rápida: cada situación lista los títulos de sus acciones; el texto completo está
+   una sola vez, en el catálogo de más abajo. */
+.guia-lista-acciones {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--linea);
+}
+
+.guia-lista-acciones li { border-bottom: 1px solid var(--linea); }
+
+.guia-lista-acciones a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-block: 10px;
+  color: var(--texto);
+  line-height: 1.35;
+  text-decoration-color: var(--secundario);
+  text-underline-offset: 3px;
+}
+
+.guia-si {
+  margin-top: 20px;
+  color: var(--cuerpo);
+}
+
+/* Al llegar desde una situación, el título no queda pegado al borde de la pantalla. */
+.guia-catalogo .guia-accion { padding-left: 0; scroll-margin-top: 24px; }
+
+.guia-catalogo .guia-accion::before { content: none; }
+
+.guia-por-que { margin-top: 8px; }
+
+.guia-sistema {
+  margin-top: 18px;
+  color: var(--texto);
+  font-weight: 600;
+}
+
+.guia-pasos {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-left: 1.4em;
+  color: var(--texto);
+}
+
+.guia-pasos li::marker { color: var(--secundario); font-family: var(--mono); }
+
+/* Un solo paso no se numera. */
+.guia-pasos:has(> li:only-child) { padding-left: 0; list-style: none; }
+
+.guia-enlaces {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* En bloque y con relleno para llegar a 48 px; el ícono sigue al texto aunque este se parta. */
+.guia-enlaces a {
+  display: inline-block;
+  min-height: 48px;
+  padding-block: 12px;
+  color: var(--texto);
+  text-underline-offset: 3px;
+}
+
+.guia-enlaces a svg,
+.guia-canales a svg {
+  margin-left: 6px;
+  color: var(--secundario);
+  vertical-align: -2px;
+}
+
+.guia-cuidado {
+  margin-top: 14px;
+  padding-left: 14px;
+  border-left: 2px solid var(--secundario);
+}
+
+.guia-progreso {
+  margin-top: 28px;
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.guia-progreso + .guia-nota { margin-top: 4px; }
+
+.guia-momento + p { margin-top: 10px; }
+
+.asistente .guia-nota { color: var(--cuerpo); }
+
+.asistente-resumen-titulo + .guia-nota { margin-top: 8px; }
+
+/* «Ya lo hice»: un cuadro vacío que se llena con la marca al pulsarlo. */
+.guia-hecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 0 18px 0 14px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.guia-hecha::before {
+  content: "";
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.guia-hecha[aria-pressed="true"] {
+  border-color: var(--texto);
+  background: var(--texto);
+  color: var(--noche);
+}
+
+.guia-hecha[aria-pressed="true"]::before { content: "\2713"; }
+
+@media (hover: hover) {
+  .guia-hecha[aria-pressed="false"]:hover { border-color: var(--secundario); }
+}
+
+.consulta { margin-top: 56px; }
+
+.guia-respuesta .guia-indice { margin-top: 0; }
+
+.guia-indice-grupo {
+  margin-top: 28px;
+  color: var(--texto);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.guia-indice-grupo + ul { margin-top: 8px; }
+
+.guia-respuesta .guia-canales a,
+.guia-respuesta .guia-caso a { color: var(--texto); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Cada paso aparece una vez, con una desaceleración larga. */
+  .asistente-paso { animation: subir 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guia-opcion,
+  .guia-opcion svg,
+  .guia-hecha { transition: none; }
+}
+
+/* En papel: solo los pasos, en negro sobre blanco, con la dirección de cada enlace escrita. */
+@media print {
+  body:has(.guia-respuesta) { background: #fff; color: #000; font-size: 12pt; }
+
+  body:has(.guia-respuesta) .cabecera,
+  body:has(.guia-respuesta) .pie,
+  .guia-respuesta .guia-ruta,
+  .guia-alternativa,
+  .guia-progreso + .guia-nota,
+  .asistente-botones,
+  .guia-cambiar,
+  .guia-hecha,
+  .guia-volver { display: none !important; }
+
+  .guia { padding-block: 0; }
+
+  .guia-respuesta,
+  .guia-respuesta h1,
+  .guia-respuesta h2,
+  .guia-respuesta h3,
+  .guia-respuesta h4,
+  .guia-respuesta b,
+  .guia-respuesta a,
+  .guia-respuesta li,
+  .guia-respuesta dt,
+  .guia-respuesta dd,
+  .guia-respuesta p { color: #000 !important; }
+
+  .asistente {
+    margin-top: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .asistente-paso { display: block; animation: none; }
+
+  .asistente-lateral { margin-top: 24px; padding: 12px 0 0; border: 0; border-top: 1px solid #000; }
+
+  .guia-acciones,
+  .guia-accion { border-color: #000; }
+
+  .guia-accion { break-inside: avoid; }
+
+  .guia-respuesta .guia-enlaces a::after,
+  .guia-respuesta .guia-canales a::after { content: " " attr(href); overflow-wrap: anywhere; }
+}
+
 /* Formulario para dueños de webs (página de contacto). */
 .contacto {
   display: grid;
