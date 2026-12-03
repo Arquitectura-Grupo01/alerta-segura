@@ -15,7 +15,15 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 
 from motor.estado import Estado
-from motor.explicacion import MAXIMO_MOTIVOS, MINIMO_MOTIVOS, MOTIVOS_REGLA
+from motor.explicacion import (
+    ETIQUETA_TERCEROS,
+    MAXIMO_MOTIVOS,
+    MINIMO_MOTIVOS,
+    MOTIVOS_REGLA,
+    NOMBRE_RECURSO,
+    REPUTACION_NO_GARANTIZA,
+    RecursoAjeno,
+)
 from motor.modalidades import POR_CLAVE
 from motor.riesgo import Nivel, Veredicto
 
@@ -186,6 +194,11 @@ MOTIVO_ESTADO_ENLACE = MappingProxyType({
     Estado.INACCESIBLE: "La web no respondió o no nos dejó entrar.",
     Estado.INSUFICIENTE: "Es un grupo o un archivo que publicó otra persona.",
 })
+# Un enlace a lo que publicó alguien en una plataforma conocida, como un video de YouTube
+# o un grupo de Telegram. Se dice igual que cuando la persona pega el enlace.
+TITULAR_ENLACE_DE_TERCEROS = (
+    "{El_enlace} lleva a {recurso} de {plataforma}, pero no pudimos revisar su contenido."
+)
 MOTIVO_SIN_OTRAS_SENALES = "No vimos otras señales de estafa en {contenido}."
 ACCION_ENLACE_SIN_NIVEL = "Si te pide datos o un pago, confirma antes por el canal oficial."
 # Un enlace sin nivel dentro de un contenido que sí lo tiene.
@@ -221,7 +234,14 @@ MOTIVO_MODELO_SOSPECHA = MappingProxyType({
 MOTIVO_SOSPECHAS = "La revisión automática sospecha que {sospechas}. No es una prueba."
 MOTIVO_COMPROBANTE = "Una captura de un pago no prueba que el dinero llegó."
 MOTIVO_PAGO = "Un código QR de pago puede estar pegado encima del verdadero."
+# Antes de 2026-12-02 el texto de un QR no pasaba por las reglas: los resultados guardados
+# entonces no tienen texto revisado.
 MOTIVO_QR_TEXTO = "No lo revisamos porque no es un enlace ni un pago."
+MOTIVO_QR_TEXTO_REVISADO = "No lleva a una web. Revisamos su texto como el de un mensaje."
+MOTIVO_QR_ABRE_APP = (
+    "Abre otra app del celular, por ejemplo para pagar, llamar o conectarse a una red. Eso no "
+    "lo podemos revisar."
+)
 MOTIVO_GENERICO = MappingProxyType({
     Nivel.SEGURO: "Igual revisa que venga de quien dice antes de responder.",
     Nivel.TEN_CUIDADO: "Antes de responder, confirma con la entidad por su canal oficial.",
@@ -270,6 +290,8 @@ class EnlaceVisto:
     estado: str = Estado.COMPLETO.value
     # La marca que imita, si imita a una del catálogo.
     marca: str = ""
+    # Lo que abre en una plataforma conocida, si lo publicó un tercero.
+    recurso: RecursoAjeno | None = None
 
 
 @dataclass(frozen=True)
@@ -290,6 +312,8 @@ class Contenido:
     enlaces_sin_analizar: int = 0
     # Tipo de cada QR leído: enlace, pago o texto.
     qr: tuple[str, ...] = ()
+    # Algún QR de texto abre otra app, como bitcoin:, WIFI: o tel:.
+    qr_abre_app: bool = False
     # Estado del modelo local ("ok", "apagado", ...) o vacío si no se le consultó.
     modelo: str = ""
     indicadores: tuple[str, ...] = ()
@@ -374,11 +398,19 @@ def _sin_nivel(contenido: Contenido, estado: Estado) -> ExplicacionContenido:
         # El contenido no tiene nivel porque su enlace no se pudo abrir ni revisar.
         clave = estado if estado in TITULAR_ENLACE_SIN_NIVEL else Estado.INACCESIBLE
         el_enlace = EL_ENLACE.get(tipo, "el enlace")
-        titular = TITULAR_ENLACE_SIN_NIVEL[clave].format(
-            El_enlace=el_enlace[0].upper() + el_enlace[1:], el_enlace=el_enlace
-        )
+        mayuscula = el_enlace[0].upper() + el_enlace[1:]
+        titular = TITULAR_ENLACE_SIN_NIVEL[clave].format(El_enlace=mayuscula, el_enlace=el_enlace)
+        motivo = MOTIVO_ESTADO_ENLACE[clave]
+        recurso = _recurso_de_terceros(contenido) if clave is Estado.INSUFICIENTE else None
+        if recurso is not None:
+            etiqueta = ETIQUETA_TERCEROS
+            titular = TITULAR_ENLACE_DE_TERCEROS.format(
+                El_enlace=mayuscula, recurso=NOMBRE_RECURSO[recurso.tipo][0],
+                plataforma=recurso.plataforma,
+            )
+            motivo = REPUTACION_NO_GARANTIZA.format(plataforma=recurso.plataforma)
         motivos = [
-            MOTIVO_ESTADO_ENLACE[clave],
+            motivo,
             MOTIVO_SIN_OTRAS_SENALES.format(contenido=EL_CONTENIDO.get(tipo, "el mensaje")),
         ]
         acciones = [ACCION_ENLACE_SIN_NIVEL]
@@ -391,6 +423,18 @@ def _sin_nivel(contenido: Contenido, estado: Estado) -> ExplicacionContenido:
         aclaracion=aclaracion,
         detalle=_detalle(contenido),
         etiqueta=etiqueta,
+    )
+
+
+def _recurso_de_terceros(contenido: Contenido) -> RecursoAjeno | None:
+    """El recurso de terceros de un enlace sin nivel, si se sabe en qué plataforma está."""
+    return next(
+        (
+            enlace.recurso for enlace in contenido.enlaces
+            if enlace.nivel is None and enlace.recurso is not None
+            and enlace.recurso.tipo in NOMBRE_RECURSO
+        ),
+        None,
     )
 
 
@@ -495,8 +539,10 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
         motivos.append(MOTIVO_COMPROBANTE)
     if "pago" in contenido.qr:
         motivos.append(MOTIVO_PAGO)
-    if contenido.qr == ("texto",) and not contenido.enlaces:
-        motivos.append(MOTIVO_QR_TEXTO)
+    if contenido.qr_abre_app:
+        motivos.append(MOTIVO_QR_ABRE_APP)
+    elif contenido.qr == ("texto",) and not contenido.enlaces:
+        motivos.append(MOTIVO_QR_TEXTO_REVISADO if contenido.hay_texto else MOTIVO_QR_TEXTO)
     if contenido.enlaces_sin_analizar:
         motivos.append(MOTIVO_SIN_ANALIZAR)
     for enlace in contenido.enlaces:
@@ -509,7 +555,13 @@ def _motivos(nivel: Nivel, contenido: Contenido, propio: Veredicto | None) -> li
         motivos.append(MOTIVO_SOSPECHAS.format(
             sospechas=_enumerar(tuple(INDICADOR[codigo].lower() for codigo in sospechas[:3]))
         ))
-    elif contenido.modelo == "ok" and contenido.riesgo_modelo in ("alto", "medio") and motivos:
+    elif (
+        contenido.modelo == "ok"
+        and contenido.riesgo_modelo in ("alto", "medio")
+        and motivos
+        # Frente a un QR la opinión del modelo no cuenta: no lee el código.
+        and contenido.tipo != QR
+    ):
         motivos.append(MOTIVO_MODELO_SOSPECHA[contenido.tipo == TEXTO])
     if contenido.tipo == CAPTURA and not contenido.hay_texto:
         motivos.append(MOTIVO_SIN_TEXTO if contenido.modelo == "ok" else MOTIVO_MODELO_NO_LEYO)
