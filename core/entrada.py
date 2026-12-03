@@ -28,6 +28,12 @@ REPORTES = Politica("reportes", 10, 60 * 60)
 # Envíos del formulario de ingreso a la consola. Complementa el bloqueo por cuenta de
 # core/bloqueo.py: frena a quien prueba muchas cuentas desde la misma IP.
 INGRESO = Politica("ingreso", 20, 15 * 60)
+# Guía del caso: cada paso del formulario es una solicitud. Quien cambia sus respuestas
+# varias veces no llega al tope; un script que recorre combinaciones sí.
+GUIA = Politica("guia", 40, 10 * 60)
+# Redacción del caso con el modelo: una por plan. La caché y el tope diario cuidan el gasto
+# total; esto evita que una sola IP lo agote.
+GUIA_IA = Politica("guia_ia", 10, 10 * 60)
 # Tope global de consultas a fuentes externas por hora, sin importar quién las pida: bots
 # repartidos en muchas IP no deben agotar las cuotas gratuitas de los proveedores.
 # Cada análisis nuevo consulta hasta 6 fuentes: alcanza para unos 100 análisis nuevos por

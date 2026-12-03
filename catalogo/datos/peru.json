@@ -1,0 +1,1290 @@
+{
+ "version": "2026-12-03",
+ "directorio": {
+  "nombre": "Fondo de Seguro de Depósitos: entidades miembro",
+  "url": "https://fsd.org.pe/miembros/",
+  "leido": "2026-12-03",
+  "alcance": "Entidades autorizadas por la SBS a captar depósitos: 20 bancos, 5 financieras, 11 cajas municipales y 5 cajas rurales. No incluye al Banco de la Nación ni a billeteras, fintechs o cooperativas.",
+  "nota": "El directorio de la SBS no se pudo leer: su sitio exige un navegador y rechaza la lectura automática."
+ },
+ "marcas": [
+  {
+   "clave": "bcp",
+   "nombre": "BCP",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "viabcp.com",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 311-9898",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.viabcp.com/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca por Teléfono",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 311-9898",
+     "finalidad": "fraude",
+     "fuente": "https://www.viabcp.com/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca por Teléfono",
+     "metodo": "manual"
+    }
+   ],
+   "nota": "Banco de Crédito del Perú. La web bloquea la lectura automática (403): los teléfonos los verificó a mano el equipo el 2026-12-03 y la página exacta no quedó registrada. El WhatsApp y el SMS desde los que el banco escribe no se cargan: no sirven para que la persona llame y se pueden suplantar."
+  },
+  {
+   "clave": "interbank",
+   "nombre": "Interbank",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "interbank.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 311-9000",
+     "finalidad": "soporte",
+     "fuente": "https://interbank.pe/canales-oficiales",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca por Teléfono",
+     "alcance": "Lima",
+     "restricciones": "Solo recibe llamadas: el banco no llama desde este número.",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0801-00802",
+     "finalidad": "soporte",
+     "fuente": "https://interbank.pe/canales-oficiales",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca por Teléfono",
+     "alcance": "Provincias",
+     "restricciones": "Solo recibe llamadas: el banco no llama desde este número.",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 311-9037",
+     "finalidad": "fraude",
+     "fuente": "https://interbank.pe/canales-oficiales",
+     "fecha": "2026-12-03",
+     "etiqueta": "Prevención de Fraudes",
+     "restricciones": "Solo recibe llamadas: el banco no llama desde este número.",
+     "metodo": "manual"
+    },
+    {
+     "tipo": "whatsapp",
+     "valor": "993 119 000",
+     "finalidad": "bloqueo",
+     "fuente": "https://interbank.pe/canales-oficiales",
+     "fecha": "2026-12-03",
+     "etiqueta": "Asistente AVI por WhatsApp",
+     "metodo": "manual"
+    }
+   ],
+   "nota": "La web bloquea la lectura automática (403). Datos verificados a mano por el equipo el 2026-12-03 en la página de canales oficiales."
+  },
+  {
+   "clave": "bbva",
+   "nombre": "BBVA",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bbva.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 595-0000",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.bbva.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca por Teléfono",
+     "disponibilidad": "24 horas",
+     "restricciones": "Opción 1 para bloquear tarjetas y canales digitales. Solo recibe llamadas: el banco no llama desde este número.",
+     "metodo": "manual"
+    }
+   ],
+   "nota": "La web bloquea la lectura automática (403). Teléfono verificado a mano por el equipo el 2026-12-03; la página exacta no quedó registrada. El correo para reportar páginas falsas no se carga: el que llegó parece tener una errata."
+  },
+  {
+   "clave": "scotiabank",
+   "nombre": "Scotiabank",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "scotiabank.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "01 311 6000",
+     "finalidad": "soporte",
+     "fuente": "https://www.scotiabank.com.pe/Personas/Default",
+     "fecha": "2026-12-03",
+     "etiqueta": "Contáctanos",
+     "alcance": "Lima",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0 801 1 6000",
+     "finalidad": "soporte",
+     "fuente": "https://www.scotiabank.com.pe/Personas/Default",
+     "fecha": "2026-12-03",
+     "etiqueta": "Contáctanos",
+     "alcance": "Provincias",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "whatsapp",
+     "valor": "+51 953 116 000",
+     "finalidad": "soporte",
+     "fuente": "https://www.scotiabank.com.pe/Personas/Default",
+     "fecha": "2026-12-03",
+     "etiqueta": "WhatsApp",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "1820",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.scotiabank.com.pe/Personas/Default",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea 1820 de ASBANC",
+     "restricciones": "Bloquea tus tarjetas en una sola llamada.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "banco-de-la-nacion",
+   "nombre": "Banco de la Nación",
+   "tipo": "banco",
+   "supervision": "no_verificada",
+   "dominios": [
+    {
+     "dominio": "bn.com.pe",
+     "fuente": "https://www.gob.pe/bn"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "0800-10700",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.bn.com.pe/altoalfraude/seguridad-actua-inmediato.asp",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca Telefónica",
+     "restricciones": "También se puede bloquear desde la App BN.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "app",
+     "valor": "App BN",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.bn.com.pe/altoalfraude/seguridad-actua-inmediato.asp",
+     "fecha": "2026-12-03",
+     "etiqueta": "Bloqueo desde la app",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 440 5305",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.gob.pe/bn",
+     "fecha": "2026-12-03",
+     "etiqueta": "Consultas y bloqueo de tarjetas",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 442 4470",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.gob.pe/bn",
+     "fecha": "2026-12-03",
+     "etiqueta": "Consultas y bloqueo de tarjetas",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "Banco del Estado. No es miembro del FSD y el directorio de la SBS no se pudo leer: su supervisión queda sin verificar en este catálogo."
+  },
+  {
+   "clave": "yape",
+   "nombre": "Yape",
+   "tipo": "billetera",
+   "supervision": "no_verificada",
+   "dominios": [
+    {
+     "dominio": "yape.com.pe",
+     "fuente": "https://www.yape.com.pe/preguntas-frecuentes/temas-urgentes/cual-es-el-numero-de-contacto-de-yape"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "whatsapp",
+     "valor": "+51 939 339 299",
+     "finalidad": "fraude",
+     "fuente": "https://www.yape.com.pe/preguntas-frecuentes/temas-urgentes/cual-es-el-numero-de-contacto-de-yape",
+     "fecha": "2026-12-03",
+     "etiqueta": "WhatsApp oficial de Yape",
+     "disponibilidad": "24/7 para operaciones no reconocidas o estafas",
+     "restricciones": "Solo recibe mensajes, no llamadas.",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "El dominio se verificó en su propia web: falta confirmarlo desde viabcp.com, que bloquea la lectura automática."
+  },
+  {
+   "clave": "plin",
+   "nombre": "Plin",
+   "tipo": "billetera",
+   "supervision": "no_verificada",
+   "dominios": [
+    {
+     "dominio": "plin.pe",
+     "fuente": "https://plin.pe/"
+    }
+   ],
+   "nota": "Plin funciona dentro de la app de cada banco o caja. No tiene canal de reclamos propio: el reclamo va a la entidad desde la que se envió."
+  },
+  {
+   "clave": "asbanc",
+   "nombre": "Línea 1820 de ASBANC",
+   "tipo": "gremio",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "asbanc.com.pe",
+     "fuente": "https://www.asbanc.com.pe/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "1820",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.asbanc.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea de emergencia 1820",
+     "restricciones": "Comunica con tu entidad para bloquear tarjetas, apps y canales digitales. La página no lista qué entidades participan.",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "Asociación de Bancos del Perú. Su línea 1820 la nombran como canal de bloqueo las webs de Scotiabank, BanBif, Mibanco y Financiera Confianza."
+  },
+  {
+   "clave": "banbif",
+   "nombre": "BanBif",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "banbif.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 6319000",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.banbif.com.pe/Personas",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca Telefónica BanBif",
+     "alcance": "Lima",
+     "disponibilidad": "24 horas, los 365 días del año",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0-801-0-0456",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.banbif.com.pe/Personas",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca Telefónica BanBif",
+     "alcance": "Provincias",
+     "disponibilidad": "24 horas, los 365 días del año",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 6319000",
+     "finalidad": "fraude",
+     "fuente": "https://www.banbif.com.pe/Personas",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca Telefónica BanBif",
+     "alcance": "Lima",
+     "disponibilidad": "24 horas, los 365 días del año",
+     "restricciones": "Para reportar cargos no reconocidos.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0-801-0-0456",
+     "finalidad": "fraude",
+     "fuente": "https://www.banbif.com.pe/Personas",
+     "fecha": "2026-12-03",
+     "etiqueta": "Banca Telefónica BanBif",
+     "alcance": "Provincias",
+     "disponibilidad": "24 horas, los 365 días del año",
+     "restricciones": "Para reportar cargos no reconocidos.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "1820",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.banbif.com.pe/Personas",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea de Emergencia ASBANC",
+     "disponibilidad": "24 horas, los 365 días del año",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "mibanco",
+   "nombre": "Mibanco",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "mibanco.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "1820",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.mibanco.com.pe/blog/sos-tarjeta",
+     "fecha": "2026-12-03",
+     "etiqueta": "Bloqueo de tarjeta Mibanco Visa",
+     "disponibilidad": "Lunes a domingo, las 24 horas",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 319-9999",
+     "finalidad": "soporte",
+     "fuente": "https://www.mibanco.com.pe/blog/sos-tarjeta",
+     "fecha": "2026-12-03",
+     "etiqueta": "Consultas",
+     "restricciones": "Opción 1.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "banco-falabella",
+   "nombre": "Banco Falabella",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bancofalabella.pe",
+     "fuente": "https://www.bancofalabella.pe/"
+    }
+   ],
+   "nota": "El FSD enlaza a www.bancofalabella.com. El dominio .pe se leyó en su propia web; falta confirmar la relación entre los dos. Su botón «Bloquear mi tarjeta» lleva a un WhatsApp sin número visible: no se carga."
+  },
+  {
+   "clave": "banco-ripley",
+   "nombre": "Banco Ripley",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bancoripley.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 611-5757",
+     "finalidad": "soporte",
+     "fuente": "https://www.bancoripley.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Ripleyfono",
+     "disponibilidad": "Lunes a domingo de 8 a.m. a 10 p.m.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "whatsapp",
+     "valor": "+51 1611 5757",
+     "finalidad": "soporte",
+     "fuente": "https://www.bancoripley.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "WhatsApp",
+     "disponibilidad": "24/7; asesor de lunes a domingo de 8 a.m. a 10 p.m.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "banco-pichincha",
+   "nombre": "Banco Pichincha",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "pichincha.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "01 612-2222",
+     "finalidad": "soporte",
+     "fuente": "https://www.pichincha.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Contáctanos",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "alfin-banco",
+   "nombre": "Alfin Banco",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "alfinbanco.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(1)613-0004",
+     "finalidad": "bloqueo",
+     "fuente": "https://www.alfinbanco.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Cancelación de tarjeta",
+     "disponibilidad": "24 horas",
+     "restricciones": "Marcando la opción 1.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(1)613-0004",
+     "finalidad": "soporte",
+     "fuente": "https://www.alfinbanco.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención",
+     "disponibilidad": "Lunes a viernes de 8 a.m. a 7 p.m. y sábado de 9 a.m. a 6 p.m.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "banco-gnb",
+   "nombre": "Banco GNB",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bancognb.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "La web bloquea la lectura automática (403): canales pendientes."
+  },
+  {
+   "clave": "banco-santander",
+   "nombre": "Banco Santander Perú",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "santander.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "La portada no muestra teléfonos de atención: canales pendientes."
+  },
+  {
+   "clave": "santander-consumer",
+   "nombre": "Santander Consumer",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "santanderconsumer.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "compartamos",
+   "nombre": "Compartamos Banco",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "compartamos.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 313 5000",
+     "finalidad": "soporte",
+     "fuente": "https://www.compartamos.com.pe/inicio",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "El nombre principal del dominio es una palabra común. Antes de aprobarlo, revisar que la señal «marca en la ruta» no marque textos cotidianos."
+  },
+  {
+   "clave": "banco-efectiva",
+   "nombre": "Banco Efectiva",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "efectiva.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    },
+    {
+     "dominio": "efectibank.pe",
+     "fuente": "https://www.efectiva.com.pe/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 641 2412",
+     "finalidad": "soporte",
+     "fuente": "https://www.efectibank.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Atención al cliente",
+     "disponibilidad": "Lunes a viernes de 9:00 a.m. a 7:00 p.m.",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "efectiva.com.pe, la web que enlaza el FSD, redirige a efectibank.pe."
+  },
+  {
+   "clave": "bancom",
+   "nombre": "Bancom",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bancom.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "whatsapp",
+     "valor": "920 005 007",
+     "finalidad": "soporte",
+     "fuente": "https://www.bancom.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Contáctanos",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "Banco de Comercio."
+  },
+  {
+   "clave": "icbc",
+   "nombre": "ICBC Peru Bank",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "icbc.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "bank-of-china",
+   "nombre": "Bank of China (Perú)",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "bankofchina.com",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "+51 7037700",
+     "finalidad": "soporte",
+     "fuente": "https://www.bankofchina.com/pe/es/aboutus/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea de Atención",
+     "disponibilidad": "Lunes a viernes (no feriados) de 09:30 a 16:00",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "Banco corporativo. Su web peruana es una sección de bankofchina.com."
+  },
+  {
+   "clave": "citibank",
+   "nombre": "Citibank del Perú",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "citibank.com",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Banco corporativo. Su web peruana es una sección de citibank.com. Canales pendientes."
+  },
+  {
+   "clave": "banco-bci",
+   "nombre": "Banco BCI Perú",
+   "tipo": "banco",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "nota": "El FSD enlaza a bci.cl, la web chilena del grupo. Falta confirmar la web peruana antes de registrar un dominio oficial."
+  },
+  {
+   "clave": "financiera-confianza",
+   "nombre": "Financiera Confianza",
+   "tipo": "financiera",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "confianza.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(01) 512-2030",
+     "finalidad": "bloqueo",
+     "fuente": "https://confianza.pe/confianza/bloquear-tarjeta-perdida-robo",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central de Servicios al Cliente de UNIBANCA",
+     "alcance": "Lima",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0-800-4-2121",
+     "finalidad": "bloqueo",
+     "fuente": "https://confianza.pe/confianza/bloquear-tarjeta-perdida-robo",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central de Servicios al Cliente de UNIBANCA",
+     "alcance": "Provincias",
+     "restricciones": "Línea gratuita.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "1820",
+     "finalidad": "bloqueo",
+     "fuente": "https://confianza.pe/confianza/bloquear-tarjeta-perdida-robo",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea de ASBANC",
+     "disponibilidad": "24 horas, los 7 días de la semana",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "(01) 208-9030",
+     "finalidad": "bloqueo",
+     "fuente": "https://confianza.pe/confianza/bloquear-canales-digitales",
+     "fecha": "2026-12-03",
+     "etiqueta": "Bloqueo de canales digitales",
+     "disponibilidad": "24 horas, los 7 días de la semana",
+     "restricciones": "Opción 1. Para bloquear los canales digitales si te robaron el celular.",
+     "metodo": "lectura"
+    }
+   ],
+   "nota": "El nombre principal del dominio es una palabra común. Antes de aprobarlo, revisar que la señal «marca en la ruta» no marque textos cotidianos."
+  },
+  {
+   "clave": "financiera-qapaq",
+   "nombre": "Financiera QAPAQ",
+   "tipo": "financiera",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "qapaq.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "+51 1 7123223",
+     "finalidad": "soporte",
+     "fuente": "https://www.qapaq.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Call center",
+     "disponibilidad": "Lunes a sábado de 9 a.m. a 9 p.m.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "financiera-proempresa",
+   "nombre": "Financiera ProEmpresa",
+   "tipo": "financiera",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "proempresa.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "01 6258080",
+     "finalidad": "soporte",
+     "fuente": "https://www.proempresa.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central telefónica",
+     "disponibilidad": "Lunes a viernes de 8:30 a.m. a 5:30 p.m. y sábados de 8:30 a.m. a 1:00 p.m.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "infinance",
+   "nombre": "InFinance XP",
+   "tipo": "financiera",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "tarjetaoh.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Emite la tarjeta Oh!. La web bloquea la lectura automática (403): canales pendientes."
+  },
+  {
+   "clave": "financiera-surgir",
+   "nombre": "Financiera Surgir",
+   "tipo": "financiera",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "surgir.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "El nombre principal del dominio es una palabra común. Antes de aprobarlo, revisar que la señal «marca en la ruta» no marque textos cotidianos. Canales pendientes."
+  },
+  {
+   "clave": "caja-arequipa",
+   "nombre": "Caja Arequipa",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajaarequipa.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "El bloqueo está en un PDF de su web que no se revisó: canales pendientes."
+  },
+  {
+   "clave": "caja-cusco",
+   "nombre": "Caja Cusco",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cmac-cusco.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "caja-huancayo",
+   "nombre": "Caja Huancayo",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajahuancayo.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(64) 481000",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajahuancayo.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Call Center",
+     "disponibilidad": "Lunes a domingo de 8:00 a.m. a 9:00 p.m.",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0800 - 10064",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajahuancayo.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Línea gratuita",
+     "disponibilidad": "Lunes a domingo de 8:00 a.m. a 9:00 p.m.",
+     "restricciones": "Gratuita desde un teléfono fijo. La web dice que el bloqueo de tarjetas atiende las 24 horas, sin decir por cuál número.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-ica",
+   "nombre": "Caja Ica",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajaica.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "web",
+     "valor": "https://zonasegura.cajaica.pe/personas/cardblock",
+     "finalidad": "bloqueo",
+     "fuente": "https://cajaica.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Bloqueo de tarjeta en su web",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-maynas",
+   "nombre": "Caja Maynas",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajamaynas.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(065) 581800",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajamaynas.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Fonomaynas",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "0801-10700",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajamaynas.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Fonomaynas",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-del-santa",
+   "nombre": "Caja del Santa",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajadelsanta.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "(+51) 043 483 140",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajadelsanta.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central telefónica",
+     "disponibilidad": "Lunes a viernes de 8:30 a 18:00 y sábados de 9:00 a 13:00",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-paita",
+   "nombre": "Caja Paita",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajapaita.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "caja-piura",
+   "nombre": "Caja Piura",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajapiura.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "caja-tacna",
+   "nombre": "Caja Tacna",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cmactacna.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "052 583658",
+     "finalidad": "bloqueo",
+     "fuente": "https://cmactacna.com.pe/fraudes-informaticos/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Call Center",
+     "restricciones": "Opción 0 para anular la tarjeta y opción 1 para bloquear la cuenta de ahorros.",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-trujillo",
+   "nombre": "Caja Trujillo",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajatrujillo.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Su página de bloqueo respondió con error: canales pendientes."
+  },
+  {
+   "clave": "caja-metropolitana",
+   "nombre": "Caja Metropolitana",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajametropolitana.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "La web bloquea la lectura automática (403): canales pendientes."
+  },
+  {
+   "clave": "caja-los-andes",
+   "nombre": "Caja Los Andes",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "losandes.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "caja-prymera",
+   "nombre": "Caja Prymera",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "prymera.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "243 4800",
+     "finalidad": "soporte",
+     "fuente": "https://prymera.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Contáctanos",
+     "alcance": "Lima",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-incasur",
+   "nombre": "Caja Incasur",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajaincasur.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "caja-del-centro",
+   "nombre": "Caja del Centro",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "cajacentro.com.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "949 899 441",
+     "finalidad": "soporte",
+     "fuente": "https://www.cajacentro.com.pe/",
+     "fecha": "2026-12-03",
+     "etiqueta": "Central telefónica",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "caja-cencosud-scotia",
+   "nombre": "Caja Cencosud Scotia",
+   "tipo": "caja",
+   "supervision": "supervisada",
+   "fuente_registro": "https://fsd.org.pe/miembros/",
+   "fecha_registro": "2026-12-03",
+   "dominios": [
+    {
+     "dominio": "tarjetacencosud.pe",
+     "fuente": "https://fsd.org.pe/miembros/"
+    }
+   ],
+   "canales": [
+    {
+     "tipo": "telefono",
+     "valor": "01 6107900",
+     "finalidad": "soporte",
+     "fuente": "https://www.tarjetacencosud.pe/",
+     "fecha": "2026-12-03",
+     "alcance": "Lima",
+     "metodo": "lectura"
+    },
+    {
+     "tipo": "telefono",
+     "valor": "080100420",
+     "finalidad": "soporte",
+     "fuente": "https://www.tarjetacencosud.pe/",
+     "fecha": "2026-12-03",
+     "alcance": "Provincias",
+     "metodo": "lectura"
+    }
+   ]
+  },
+  {
+   "clave": "sunat",
+   "nombre": "SUNAT",
+   "tipo": "estado",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "sunat.gob.pe",
+     "fuente": "https://www.gob.pe/sunat"
+    }
+   ]
+  },
+  {
+   "clave": "mercado-libre",
+   "nombre": "Mercado Libre",
+   "tipo": "otro",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "mercadolibre.com.pe",
+     "fuente": "https://www.mercadolibre.com.pe/"
+    }
+   ],
+   "nota": "Dominio sin verificar en un registro: pendiente."
+  },
+  {
+   "clave": "mercado-pago",
+   "nombre": "Mercado Pago",
+   "tipo": "fintech",
+   "supervision": "no_verificada",
+   "dominios": [
+    {
+     "dominio": "mercadopago.com.pe",
+     "fuente": "https://www.mercadopago.com.pe/"
+    }
+   ],
+   "nota": "La web bloquea la lectura automática (403). No se verificó si está supervisada."
+  },
+  {
+   "clave": "claro",
+   "nombre": "Claro",
+   "tipo": "servicio",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "claro.com.pe",
+     "fuente": "https://www.claro.com.pe/"
+    }
+   ],
+   "nota": "«Claro» también es una palabra común. Canales pendientes."
+  },
+  {
+   "clave": "movistar",
+   "nombre": "Movistar",
+   "tipo": "servicio",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "movistar.com.pe",
+     "fuente": "https://www.movistar.com.pe/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  },
+  {
+   "clave": "entel",
+   "nombre": "Entel",
+   "tipo": "servicio",
+   "supervision": "no_aplica",
+   "dominios": [
+    {
+     "dominio": "entel.pe",
+     "fuente": "https://www.entel.pe/"
+    }
+   ],
+   "nota": "Canales pendientes."
+  }
+ ]
+}

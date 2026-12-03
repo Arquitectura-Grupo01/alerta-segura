@@ -198,6 +198,16 @@ ALERTA_MODELO_URL = env("ALERTA_MODELO_URL", default="")
 ALERTA_MODELO_NOMBRE = env("ALERTA_MODELO_NOMBRE", default="qwen3-vl:4b-instruct")
 ALERTA_MODELO_TOKEN = env("ALERTA_MODELO_TOKEN", default="")
 ALERTA_MODELO_SEGUNDOS = min(env.int("ALERTA_MODELO_SEGUNDOS", default=40), 45)
+# Guía del caso (analisis/redaccion.py): el mismo modelo elige y ordena textos revisados.
+# Apagada por defecto. Con ella encendida, una consulta por combinación de categorías, un
+# tope diario de consultas y un plazo corto: sin respuesta, la guía sigue con las reglas.
+ALERTA_GUIA_IA = env.bool("ALERTA_GUIA_IA", default=False)
+ALERTA_GUIA_IA_SEGUNDOS = min(env.int("ALERTA_GUIA_IA_SEGUNDOS", default=12), 20)
+ALERTA_GUIA_IA_DIARIO = env.int("ALERTA_GUIA_IA_DIARIO", default=100)
+# Con True, la guía usa el modelo solo si respondió a un análisis hace menos de 45 s: nunca
+# lo despierta ella sola ni paga un arranque en frío. False sirve con un modelo siempre
+# encendido, como el Ollama local.
+ALERTA_GUIA_IA_SOLO_DESPIERTO = env.bool("ALERTA_GUIA_IA_SOLO_DESPIERTO", default=True)
 
 LOGGING = {
     "version": 1,

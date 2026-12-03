@@ -42,6 +42,13 @@ def test_la_privacidad_dice_que_guarda_que_no_y_a_quien_consulta(client):
         assert servicio in html
 
 
+def test_la_privacidad_explica_que_viaja_en_la_guia_del_caso(client):
+    html = client.get(reverse("privacidad")).content.decode()
+    assert "Si pides los pasos para tu caso" in html
+    assert "No guardamos tus respuestas" in html
+    assert "con los valores que pueden ser tuyos tapados" in html
+
+
 def test_los_terminos_aclaran_que_orienta_y_no_reemplaza_a_nadie(client):
     html = client.get(reverse("terminos")).content.decode()
     assert "Orienta, no garantiza" in html

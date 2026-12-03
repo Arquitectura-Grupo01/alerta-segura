@@ -22,6 +22,7 @@ Lo que recibe el ciudadano:
 - El modelo local dice qué muestra una imagen. Una foto o un meme sin hallazgos, sin QR y sin enlaces no se analiza; un mensaje cotidiano tampoco recibe nivel, y la página aclara que eso no garantiza que sea confiable.
 - Resultado en `/resultado/<uuid>/`, con identificador aleatorio y `Cache-Control: no-store`: nivel, motivos, qué hacer, detalle técnico colapsado, botón «Avisar a un familiar» desde Ten cuidado y reporte de desacuerdo. Lo que se vio en la imagen (citas, extracto y contenido del QR) se muestra enmascarado y vive 24 h en la caché técnica.
 - Guía «Ya hice clic, di mis datos o pagué» (`/guia/`), estafas frecuentes en el Perú (`/estafas-frecuentes/`), páginas legales, `security.txt` y el formulario «Mi web aparece por error».
+- Guía del caso (`/guia/caso/`): desde un resultado de Ten cuidado o más, pasos en orden para la entidad detectada, lo que pasó y el equipo afectado, con canales aprobados del catálogo y un texto para el soporte. Preguntas cerradas, sin guardar respuestas. Ver [docs/guia-personalizada.md](docs/guia-personalizada.md).
 - Instalable como app (`manifest.webmanifest`, `sw.js` y `static/js/pwa.js`). En Android aparece en el menú de compartir: un enlace compartido llega al inicio ya pegado.
 - Ajustes de lectura (tamaño del texto y alto contraste) guardados en `localStorage`, controles de 48 px, contraste medido por tests y revisión con axe-core en el CI.
 
@@ -43,7 +44,7 @@ La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bl
 
 Datos y seguridad:
 
-- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La URL completa solo con Peligroso o Peligro alto. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
+- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La URL solo con Peligroso o Peligro alto, en su forma mínima y con la huella de la completa. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
 - El departamento sale de la IP con la base local de DB-IP, en memoria, sin guardar la IP.
 - Capa de entrada con rate limit por IP (30 análisis cada 10 minutos, con HMAC de la IP), tope de 5 MB por solicitud, CSRF, CSP sin código en línea, cabeceras de seguridad y `Server-Timing` con la duración de cada solicitud.
 - `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
@@ -152,7 +153,13 @@ Los comandos de este README están escritos para bash. En Windows funcionan en G
    docker compose exec web python manage.py crear_cuenta_interna <usuario> --rol administrador
    ```
 
-5. Opcional, para que las capturas se lean con el modelo: levanta el servidor de inferencia (siguiente sección) y define `ALERTA_MODELO_*` en `.env`. Sin él, la plataforma funciona completa y las capturas se analizan por su QR y sus enlaces.
+5. Opcional, para que la guía del caso muestre canales oficiales: carga el catálogo con una cuenta administradora y apruébalo con otra desde la consola, con su TOTP ([docs/catalogo-canales.md](docs/catalogo-canales.md)).
+
+   ```bash
+   docker compose exec web python manage.py cargar_catalogo --solicitante <usuario>
+   ```
+
+6. Opcional, para que las capturas se lean con el modelo: levanta el servidor de inferencia (siguiente sección) y define `ALERTA_MODELO_*` en `.env`. Sin él, la plataforma funciona completa y las capturas se analizan por su QR y sus enlaces.
 
 La primera vez que se crea el volumen `pgdata`, `scripts/init_postgres.sql` crea el rol `alerta` sin superusuario, igual que el de producción. Si tu volumen es anterior a ese script, el rol sigue siendo superusuario. Para recrearlo, borrando los datos locales:
 
@@ -217,6 +224,10 @@ pytest --cov
 | `ALERTA_MODELO_NOMBRE` | Modelo que se pide al servidor de inferencia. Por defecto `qwen3-vl:4b-instruct` |
 | `ALERTA_MODELO_TOKEN` | Token que el proxy exige en `Authorization: Bearer`. Es el `TOKEN_INFERENCIA` del servidor |
 | `ALERTA_MODELO_SEGUNDOS` | Plazo de la respuesta del modelo. Por defecto 40, con tope de 45 |
+| `ALERTA_GUIA_IA` | Si el modelo elige y ordena los textos de la guía del caso. Apagada por defecto |
+| `ALERTA_GUIA_IA_SOLO_DESPIERTO` | Con `True`, la guía usa el modelo solo si respondió a un análisis hace menos de 45 s y nunca lo despierta. Por defecto `True` |
+| `ALERTA_GUIA_IA_DIARIO` | Consultas de la guía al modelo por día. Por defecto 100 |
+| `ALERTA_GUIA_IA_SEGUNDOS` | Plazo de cada consulta de la guía. Por defecto 12, con tope de 20 |
 
 El código también lee `DB_CONN_MAX_AGE` (`config/settings/base.py`), `PORT` y `WEB_CONCURRENCY` (`scripts/entrypoint.sh`), que no están en la plantilla, y `RENDER_GIT_COMMIT`, que Render define en cada despliegue y `/health/` devuelve como commit.
 

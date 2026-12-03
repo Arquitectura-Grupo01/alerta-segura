@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block titulo %}{% if paso == "plan" %}Tus pasos, en orden{% else %}Cuéntanos qué pasó{% endif %}. Alerta Segura{% endblock %}
+{% block descripcion %}Pasos para tu caso después de un análisis: qué hacer ahora, a quién llamar y qué decir.{% endblock %}
+{% block guia_actual %} aria-current="page"{% endblock %}
+{% block scripts %}{% if paso == "plan" %}<script src="{% static 'js/caso.js' %}" defer></script>{% endif %}{% endblock %}
+
+{% block contenido %}
+{% comment %}
+  Guía del caso (analisis/vistas_caso.py). Funciona sin JavaScript: cada paso es un
+  formulario con CSRF. Con JavaScript, caso.js pide aparte la redacción del modelo y solo
+  cambia el orden de las explicaciones y de los pasos opcionales. Nada de lo que se marca
+  aquí se guarda en el servidor ni en el navegador.
+{% endcomment %}
+<article class="guia guia-respuesta caso">
+  <div class="contenedor">
+    <header class="guia-cabecera">
+      <p class="guia-ruta"><a href="{% url 'inicio' %}">Inicio</a><span aria-hidden="true">/</span><a href="{% url 'guia' %}">Guía</a><span aria-hidden="true">/</span>Tu caso</p>
+      {% if paso == "plan" %}
+      <h1>Tus pasos, en orden</h1>
+      <p class="guia-intro">{{ titulo_gravedad }}. Sigue los pasos de arriba hacia abajo y pide ayuda si no puedes con alguno.</p>
+      {% elif paso == "detalle" %}
+      <h1>Unas preguntas más</h1>
+      <p class="guia-intro">Con esto sabemos a quién tienes que avisar y qué pedirle.</p>
+      {% else %}
+      <h1>Cuéntanos qué pasó</h1>
+      <p class="guia-intro">Marca lo que hiciste y te damos los pasos para tu caso.</p>
+      {% endif %}
+    </header>
+
+    {% if base %}
+    <section class="caso-seccion caso-urgente" aria-labelledby="t-urgente">
+      <h2 id="t-urgente">Haz esto ya, mientras respondes</h2>
+      <ol class="guia-acciones">
+        {% for item in base %}<li class="guia-accion"><h3 class="guia-accion-titulo">{{ item.titulo }}</h3>{% include "parciales/caso_contacto.html" with contacto=item.contacto %}</li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    {% if paso == "preguntas" or paso == "detalle" %}
+    <form class="caso-seccion caso-form" method="post" action="{% url 'guia_caso' %}">
+      {% csrf_token %}
+      {% include "parciales/caso_preguntas.html" %}
+    </form>
+    {% endif %}
+
+    {% if paso == "plan" %}
+    <section class="caso-seccion" aria-labelledby="t-sabemos">
+      <h2 id="t-sabemos">Qué sabemos de tu caso</h2>
+      <ul class="guia-lista">{% for linea in plan.sabemos %}<li>{{ linea }}</li>{% endfor %}</ul>
+      {% if plan.incierto %}
+      <h3 class="guia-momento">Qué no sabemos todavía</h3>
+      <ul class="guia-lista">{% for linea in plan.incierto %}<li>{{ linea }}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+
+    <section class="caso-seccion" aria-labelledby="t-ahora">
+      <h2 id="t-ahora">Haz esto ahora, en orden</h2>
+      <ol class="guia-acciones" data-lista="ahora">
+        {% for item in ahora %}{% include "parciales/caso_paso.html" %}{% endfor %}
+      </ol>
+    </section>
+
+    <section class="caso-seccion" aria-labelledby="t-por-que" data-redaccion data-url="{% url 'guia_caso_redaccion' %}"{% if usa_modelo %} data-modelo{% endif %}>
+      <h2 id="t-por-que">Por qué este orden</h2>
+      <ul class="guia-lista" data-explicaciones>{% for linea in redaccion.explicaciones %}<li>{{ linea }}</li>{% endfor %}</ul>
+      <p class="guia-nota" data-fuente hidden>{{ textos.redaccion_modelo }}</p>
+    </section>
+
+    <section class="caso-seccion" aria-labelledby="t-soporte">
+      <h2 id="t-soporte">Qué decir cuando te atiendan</h2>
+      <p>Puedes leerlo tal cual. Solo dice lo que nos contaste.</p>
+      <div class="caso-guion">{% for linea in plan.guion %}<p>{{ linea }}</p>{% endfor %}</div>
+      <p class="guia-cuidado"><b>Cuidado.</b> Nadie de tu banco o de Yape necesita tus claves ni los códigos que te llegan por mensaje. No los des aunque te los pidan.</p>
+    </section>
+
+    {% if despues %}
+    <section class="caso-seccion" aria-labelledby="t-despues">
+      <h2 id="t-despues">Después, hoy o en los próximos días</h2>
+      <ol class="guia-acciones" data-lista="despues">
+        {% for item in despues %}{% include "parciales/caso_paso.html" %}{% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+
+    <section class="caso-seccion" aria-labelledby="t-vigilar">
+      <h2 id="t-vigilar">Qué vigilar estos días</h2>
+      <ul class="guia-lista" data-vigilar>{% for linea in redaccion.vigilar %}<li>{{ linea }}</li>{% endfor %}</ul>
+    </section>
+
+    <section class="caso-seccion" aria-labelledby="t-pruebas">
+      <h2 id="t-pruebas">Guarda las pruebas</h2>
+      <ul class="guia-lista">{% for prueba in pruebas %}<li>{{ prueba }}</li>{% endfor %}</ul>
+      <h3 class="guia-momento">Dónde pedir ayuda o denunciar</h3>
+      <dl class="guia-canales">
+        {% for canal in canales_denuncia %}<div><dt>{{ canal.nombre }}</dt><dd>{{ canal.para }} <a href="{{ canal.enlace.url }}" rel="noopener noreferrer">{{ canal.enlace.texto }}</a></dd></div>
+        {% endfor %}
+      </dl>
+    </section>
+
+    <form class="caso-seccion caso-acciones" method="post" action="{% url 'guia_caso' %}" data-respuestas>
+      {% csrf_token %}
+      {{ formulario.contexto }}
+      <input type="hidden" name="paso" value="editar">
+      {% for nombre, valor in ocultos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">
+      {% endfor %}
+      <button class="boton-secundario" type="submit">Cambiar mis respuestas</button>
+      <button class="boton-secundario" type="button" data-imprimir hidden>Imprimir estos pasos</button>
+      <a class="boton-secundario" href="{% url 'guia' %}">Ver la guía general</a>
+    </form>
+    <p class="caso-privacidad">{{ textos.privacidad_plan }}{% if usa_modelo %} {{ textos.privacidad_modelo }}{% endif %}</p>
+    <p class="oculto" role="status" aria-live="polite" data-anuncio></p>
+    {% endif %}
+  </div>
+</article>
+{% endblock %}

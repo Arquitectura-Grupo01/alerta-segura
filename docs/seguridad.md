@@ -31,7 +31,7 @@ Evaluación del riesgo inherente, antes de aplicar los controles.
 | Disponibilidad y cuotas | Consumo sin límite | Un script manda miles de URLs únicas, agota la cuota de VirusTotal y satura el plan gratuito | Medio alto | Rate limit por IP, presupuesto global de consultas externas, caché antes que fuentes externas y circuit breaker | 12 |
 | Cadena de suministro | Componentes con vulnerabilidades conocidas | Una dependencia o un paquete de la imagen con una CVE llega a producción | Medio alto | pip-audit, Trivy y Dependabot como checks obligatorios; acciones y digests fijados | 4 |
 | Caché de resultados | Veredicto obsoleto por dominio durmiente | Un dominio nuevo recibe Seguro, días después se activa como phishing y la caché sigue diciendo Seguro | Alto | Vigencia por nivel, piso Ten cuidado para dominios recientes e invalidación por curación | 24 |
-| Base estadística | Reidentificación | Una estadística regional con pocos casos, o una URL guardada con un token personal, identifica a quien consultó | Medio bajo | IP no guardada, URL completa solo en casos de riesgo y mínimo de 5 análisis por región | 52 |
+| Base estadística | Reidentificación | Una estadística regional con pocos casos, o una URL guardada con un token personal, identifica a quien consultó | Medio bajo | IP no guardada, URL solo en casos de riesgo y en su forma mínima, y mínimo de 5 análisis por región | 52 |
 
 ## Pruebas obligatorias
 

@@ -348,7 +348,8 @@ def test_el_inicio_muestra_los_accesos_del_analista(analista):
     vistos = titulos(analista.get(reverse("admin:index")))
     assert vistos[:2] == ["Panel de estadísticas", "Cola de curación"]
     assert "Análisis" in vistos and "Invalidar resultados" in vistos
-    for prohibido in ("Catálogo de marcas", "Auditoría", "Cuentas internas", "Reputación propia"):
+    for prohibido in ("Catálogo de marcas", "Canales oficiales", "Auditoría", "Cuentas internas",
+                      "Reputación propia"):
         assert prohibido not in vistos
 
 
@@ -356,8 +357,8 @@ def test_el_inicio_muestra_todo_al_administrador(administrador):
     vistos = titulos(administrador.get(reverse("admin:index")))
     assert vistos == [
         "Panel de estadísticas", "Cola de curación", "Análisis", "Campañas", "Invalidar resultados",
-        "Catálogo de marcas", "Reglas del motor", "Reputación propia", "Auditoría",
-        "Cuentas internas",
+        "Catálogo de marcas", "Canales oficiales", "Reglas del motor", "Reputación propia",
+        "Auditoría", "Cuentas internas",
     ]
 
 

@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from analisis import orquestador
 from analisis.models import Analisis
+from analisis.normalizacion import normalizar_url
 from core.resultados import leer_resultado
 from inteligencia import fuentes as modulo_fuentes
 from inteligencia.fuentes import Fuente
@@ -86,7 +87,8 @@ def test_un_reporte_suma_al_contador_y_no_cambia_el_nivel(client, monkeypatch):
     assert (web.reportes_legitimo, web.reportes_estafa) == (5, 0)
     analisis.refresh_from_db()
     assert analisis.nivel >= Nivel.PELIGROSO
-    guardado = leer_resultado(analisis.url, VERSION_INICIAL.numero)
+    # La caché usa la dirección completa normalizada; la base, solo su forma mínima.
+    guardado = leer_resultado(normalizar_url(URL), VERSION_INICIAL.numero)
     assert guardado["nivel"] == analisis.nivel
     assert respuesta.status_code == 200
 

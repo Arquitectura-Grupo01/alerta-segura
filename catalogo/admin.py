@@ -12,19 +12,24 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
+from django.utils import timezone
 
-from . import servicios
+from . import canales, servicios
 from .formularios import (
     FormularioAprobacion,
+    FormularioCanal,
+    FormularioLote,
     FormularioMarca,
     FormularioMarcaNueva,
     FormularioMotivo,
     FormularioReemplazo,
+    FormularioReverificacion,
     FormularioSolicitudDominio,
 )
 from .models import (
     CanalOficial,
     DominioOficial,
+    HistorialCanal,
     HistorialDominio,
     HistorialMarca,
     Marca,
@@ -46,7 +51,7 @@ class SoloLectura(admin.ModelAdmin):
 
 
 def _formulario(model_admin, request, *, permiso, titulo, formulario, accion, volver,
-                exito, explicacion="", inicial=None):
+                exito, explicacion="", inicial=None, argumentos=None):
     """Página con un formulario que llama a un servicio del catálogo.
 
     `accion(datos)` recibe los datos limpios. Un error del servicio se muestra en el
@@ -54,7 +59,7 @@ def _formulario(model_admin, request, *, permiso, titulo, formulario, accion, vo
     """
     if not request.user.has_perm(permiso):
         raise PermissionDenied
-    formulario = formulario(request.POST or None, initial=inicial)
+    formulario = formulario(request.POST or None, initial=inicial, **(argumentos or {}))
     if request.method == "POST" and formulario.is_valid():
         try:
             accion(formulario.cleaned_data)
@@ -229,14 +234,147 @@ class DominioOficialAdmin(SoloLectura):
 
 @admin.register(CanalOficial)
 class CanalOficialAdmin(SoloLectura):
-    """Canales oficiales, de solo lectura. Editarlos necesita historial y auditoría, que
-    este modelo todavía no tiene."""
+    """Canales oficiales. Los formularios estándar quedan cerrados: todo cambio pasa por
+    catalogo/canales.py, que exige la aprobación de otro administrador con TOTP y guarda el
+    historial."""
 
-    list_display = ("marca", "tipo", "valor", "activo", "fecha_verificacion")
-    list_filter = ("tipo", "activo")
-    search_fields = ("marca__nombre", "valor")
-    readonly_fields = ("marca", "tipo", "valor", "fuente_verificacion", "fecha_verificacion",
-                       "activo")
+    list_display = ("marca", "finalidad", "tipo", "valor", "estado", "revisar_antes",
+                    "metodo")
+    list_filter = ("estado", "finalidad", "tipo", "metodo", "marca__tipo")
+    search_fields = ("marca__nombre", "marca__clave", "valor")
+    list_select_related = ("marca",)
+    readonly_fields = (
+        "marca", "tipo", "valor", "finalidad", "etiqueta", "alcance", "disponibilidad",
+        "restricciones", "fuente_verificacion", "fecha_verificacion", "metodo", "estado",
+        "activo", "revisar_antes", "solicitado_por", "aprobado_por", "aprobado_en",
+    )
+    change_list_template = "admin/catalogo/canaloficial/change_list.html"
+    change_form_template = "admin/catalogo/canaloficial/change_form.html"
+
+    def get_urls(self):
+        envolver = self.admin_site.admin_view
+        return [
+            path("solicitar/", envolver(self.solicitar_view),
+                 name="catalogo_canaloficial_solicitar"),
+            path("aprobar-en-lote/", envolver(self.lote_view),
+                 name="catalogo_canaloficial_lote"),
+            path("<int:pk>/aprobar/", envolver(self.aprobar_view),
+                 name="catalogo_canaloficial_aprobar"),
+            path("<int:pk>/rechazar/", envolver(self.rechazar_view),
+                 name="catalogo_canaloficial_rechazar"),
+            path("<int:pk>/retirar/", envolver(self.retirar_view),
+                 name="catalogo_canaloficial_retirar"),
+            path("<int:pk>/verificar/", envolver(self.verificar_view),
+                 name="catalogo_canaloficial_verificar"),
+            *super().get_urls(),
+        ]
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        if not str(object_id).isdigit():
+            raise Http404
+        contexto = {
+            **(extra_context or {}),
+            "historial": HistorialCanal.objects.filter(canal_id=object_id).select_related(
+                "usuario"
+            ),
+            "puede_cambiar": request.user.has_perm("catalogo.change_canaloficial"),
+        }
+        return super().change_view(request, object_id, form_url, contexto)
+
+    def _volver(self, canal):
+        return reverse("admin:catalogo_canaloficial_change", args=[canal.pk])
+
+    def solicitar_view(self, request):
+        return _formulario(
+            self, request, permiso="catalogo.add_canaloficial",
+            titulo="Solicitar un canal oficial", formulario=FormularioCanal,
+            explicacion="Copia el dato tal como aparece en la página oficial. Queda pendiente "
+                        "hasta que otro administrador lo apruebe con su código TOTP.",
+            accion=lambda datos: canales.solicitar_canal(
+                marca_id=datos.pop("marca").pk, usuario=request.user, **datos,
+            ),
+            volver=reverse("admin:catalogo_canaloficial_changelist"),
+            exito="Solicitud registrada. Otro administrador debe aprobarla.",
+        )
+
+    def lote_view(self, request):
+        return _formulario(
+            self, request, permiso="catalogo.change_canaloficial",
+            titulo="Aprobar solicitudes en lote", formulario=FormularioLote,
+            argumentos={"usuario": request.user},
+            explicacion="Solo aparecen las solicitudes de otros administradores. Abre cada "
+                        "fuente y comprueba el dato antes de marcarlo: un número equivocado "
+                        "manda a la persona a otra estafa.",
+            accion=lambda datos: canales.aprobar_lote(
+                dominios=[d.pk for d in datos["dominios"]],
+                canales=[c.pk for c in datos["canales"]],
+                usuario=request.user, codigo=datos["codigo"], motivo=datos["motivo"],
+            ),
+            volver=reverse("admin:catalogo_canaloficial_changelist"),
+            exito="Solicitudes aprobadas. Cada una quedó en su historial.",
+        )
+
+    def aprobar_view(self, request, pk):
+        canal = get_object_or_404(CanalOficial, pk=pk)
+        return _formulario(
+            self, request, permiso="catalogo.change_canaloficial",
+            titulo=f"Aprobar {canal.valor}", formulario=FormularioAprobacion,
+            explicacion=f"Marca: {canal.marca.nombre}. Fuente: {canal.fuente_verificacion}. "
+                        "No puedes aprobar tu propia solicitud.",
+            accion=lambda datos: canales.aprobar_canal(
+                canal_id=canal.pk, usuario=request.user, **datos,
+            ),
+            volver=self._volver(canal), exito="Canal aprobado. Ya se muestra en la guía.",
+        )
+
+    def rechazar_view(self, request, pk):
+        canal = get_object_or_404(CanalOficial, pk=pk)
+        return _formulario(
+            self, request, permiso="catalogo.change_canaloficial",
+            titulo=f"Rechazar {canal.valor}", formulario=FormularioMotivo,
+            accion=lambda datos: canales.rechazar_canal(
+                canal_id=canal.pk, usuario=request.user, **datos,
+            ),
+            volver=self._volver(canal), exito="Solicitud rechazada.",
+        )
+
+    def retirar_view(self, request, pk):
+        canal = get_object_or_404(CanalOficial, pk=pk)
+        return _formulario(
+            self, request, permiso="catalogo.change_canaloficial",
+            titulo=f"Retirar {canal.valor}", formulario=FormularioMotivo,
+            explicacion="La guía deja de mostrarlo desde ahora.",
+            accion=lambda datos: canales.retirar_canal(
+                canal_id=canal.pk, usuario=request.user, **datos,
+            ),
+            volver=self._volver(canal), exito="Canal retirado.",
+        )
+
+    def verificar_view(self, request, pk):
+        canal = get_object_or_404(CanalOficial, pk=pk)
+        return _formulario(
+            self, request, permiso="catalogo.change_canaloficial",
+            titulo=f"Registrar una nueva verificación de {canal.valor}",
+            formulario=FormularioReverificacion,
+            inicial={"fuente_verificacion": canal.fuente_verificacion},
+            explicacion="Vuelve a leer el dato en la página oficial. Si cambió, retira este "
+                        "canal y solicita el nuevo.",
+            accion=lambda datos: canales.reverificar_canal(
+                canal_id=canal.pk, usuario=request.user, **datos,
+            ),
+            volver=self._volver(canal), exito="Verificación registrada.",
+        )
+
+
+@admin.register(HistorialCanal)
+class HistorialCanalAdmin(SoloLectura):
+    list_display = ("fecha", "canal", "valor", "accion", "estado", "usuario")
+    list_filter = ("accion",)
+    search_fields = ("valor", "canal__marca__nombre")
+    readonly_fields = (
+        "canal", "valor", "finalidad", "estado", "fuente_verificacion", "fecha_verificacion",
+        "revisar_antes", "accion", "usuario", "fecha", "motivo",
+    )
 
 
 @admin.register(VarianteObservada)
@@ -270,4 +408,20 @@ def _acceso_catalogo(request):
     }
 
 
+def _acceso_canales(request):
+    if not request.user.has_perm("catalogo.view_canaloficial"):
+        return None
+    por_revisar = CanalOficial.objects.filter(
+        estado=CanalOficial.Estado.APROBADO, revisar_antes__lt=timezone.localdate()
+    ).count() + CanalOficial.objects.filter(estado=CanalOficial.Estado.PENDIENTE).count()
+    return {
+        "titulo": "Canales oficiales",
+        "cifra": por_revisar,
+        "descripcion": "Teléfonos y apps de la guía pendientes de aprobación o vencidos. Un "
+                       "canal vencido no se muestra como confirmado.",
+        "url": reverse("admin:catalogo_canaloficial_changelist"),
+    }
+
+
 admin.site.agregar_acceso(_acceso_catalogo, orden=50)
+admin.site.agregar_acceso(_acceso_canales, orden=51)

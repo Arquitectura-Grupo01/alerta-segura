@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}El enlace a tu caso venció. Alerta Segura{% endblock %}
+{% block guia_actual %} aria-current="page"{% endblock %}
+{% block contenido %}
+<article class="guia guia-respuesta">
+  <div class="contenedor">
+    <header class="guia-cabecera">
+      <p class="guia-ruta"><a href="{% url 'inicio' %}">Inicio</a><span aria-hidden="true">/</span><a href="{% url 'guia' %}">Guía</a><span aria-hidden="true">/</span>Tu caso</p>
+      <h1>No pudimos abrir tu caso</h1>
+      <p class="guia-intro">El enlace venció o llegó incompleto. Vuelve al resultado de tu análisis y pulsa otra vez el botón, o usa la guía general, que no necesita el análisis.</p>
+      <p class="guia-aviso"><b>Si diste datos o pagaste, no esperes:</b> llama a tu banco con el número del reverso de tu tarjeta o usa su app oficial. Nunca uses el número que vino en el mensaje.</p>
+    </header>
+    <p class="guia-volver"><a class="boton-analizar" href="{% url 'guia' %}">Abrir la guía general<svg aria-hidden="true" focusable="false" width="18" height="18"><use href="#i-flecha"/></svg></a></p>
+  </div>
+</article>
+{% endblock %}

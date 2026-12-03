@@ -38,6 +38,7 @@ from analisis.normalizacion import EnlaceNormalizado, URLInvalida, normalizar
 from analisis.pagina import RevisionPagina, revisar_pagina, terminos_de_marcas
 from analisis.plataformas import TIPOS_DE_TERCEROS, Recurso, nombre_de
 from catalogo.models import DominioOficial
+from core.enmascarado import url_para_guardar
 from core.resultados import leer_resultado
 from inteligencia.fuentes import (
     MOTIVO_CUOTA,
@@ -410,14 +411,17 @@ def _registrar(
     departamento: str = "",
 ) -> Analisis:
     nivel = datos["nivel_visible"]
+    # La dirección completa se usó para analizar; se guarda solo su forma mínima y su huella.
+    guardar_url = nivel is not None and nivel >= Nivel.PELIGROSO
     return Analisis.objects.create(
         fecha_analisis=datetime.fromisoformat(datos["fecha"]),
         tipo_entrada=Analisis.Tipo.ENLACE,
         dominio=datos["dominio"],
         dominio_origen=datos["dominio_origen"],
         redirecciones=datos["redirecciones"],
-        # El modelo la borra si el nivel es menor que Peligroso o no hay nivel.
-        url=enlace.url if nivel is not None and nivel >= Nivel.PELIGROSO else "",
+        # El modelo las borra si el nivel es menor que Peligroso o no hay nivel.
+        url=url_para_guardar(enlace.url) if guardar_url else "",
+        huella_url=reputacion.huella(enlace.url) if guardar_url else "",
         nivel=nivel,
         estado=datos["estado"],
         contenido=datos["contenido"],

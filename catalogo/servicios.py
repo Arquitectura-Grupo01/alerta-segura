@@ -234,109 +234,122 @@ def aprobar_dominio_oficial(*, dominio_id, usuario, codigo, motivo):
     if dominio.solicitado_por_id == usuario.pk:
         raise PermissionError("No puedes aprobar tu propia solicitud.")
 
-    # Primera transacción: conservar el resultado de la verificación TOTP.
+    verificar_totp(usuario, codigo)
+    with transaction.atomic():
+        dominio = aplicar_aprobacion_de_dominio(dominio_id, usuario, motivo)
+    return dominio
+
+
+def verificar_totp(usuario, codigo) -> None:
+    """Consume un código TOTP del administrador. Lanza un error si no vale.
+
+    La verificación se guarda en su propia transacción: un intento fallido queda registrado
+    aunque lo que sigue falle.
+    """
+    if not isinstance(codigo, str) or not (
+        len(codigo) == 6 and codigo.isascii() and codigo.isdigit()
+    ):
+        raise ValidationError("El código TOTP debe contener seis dígitos.")
     with transaction.atomic():
         dispositivo = (
             TOTPDevice.objects.select_for_update().filter(user=usuario, confirmed=True).first()
         )
-
         if dispositivo is None:
             raise PermissionError("El administrador no tiene TOTP confirmado.")
-
         codigo_valido = dispositivo.verify_token(codigo)
-
-    # La transacción ya terminó: los intentos fallidos quedan registrados.
     if not codigo_valido:
         raise ValidationError("Código TOTP inválido o ya utilizado.")
 
-    # Segunda transacción: aprobación y auditoría.
-    with transaction.atomic():
-        dominio = DominioOficial.objects.select_for_update().get(pk=dominio_id)
 
-        anterior = None
+def aplicar_aprobacion_de_dominio(dominio_id, usuario, motivo):
+    """Aprueba un dominio pendiente ya revisado. Corre dentro de una transacción y después de
+    `verificar_totp`; la usan la aprobación individual y la aprobación en lote."""
+    motivo = motivo.strip()
+    dominio = DominioOficial.objects.select_for_update().get(pk=dominio_id)
 
-        if dominio.reemplaza_a_id is not None:
-            anterior = DominioOficial.objects.select_for_update().get(pk=dominio.reemplaza_a_id)
+    anterior = None
 
-            if anterior.estado != DominioOficial.Estado.APROBADO:
-                raise ValidationError("El dominio anterior ya no está aprobado.")
+    if dominio.reemplaza_a_id is not None:
+        anterior = DominioOficial.objects.select_for_update().get(pk=dominio.reemplaza_a_id)
 
-            if anterior.marca_id != dominio.marca_id:
-                raise ValidationError("Los dominios deben pertenecer a la misma marca.")
+        if anterior.estado != DominioOficial.Estado.APROBADO:
+            raise ValidationError("El dominio anterior ya no está aprobado.")
 
-        # Revalidar para evitar aprobar una solicitud modificada.
-        if dominio.estado != DominioOficial.Estado.PENDIENTE:
-            raise ValidationError("El dominio no está pendiente de aprobación.")
+        if anterior.marca_id != dominio.marca_id:
+            raise ValidationError("Los dominios deben pertenecer a la misma marca.")
 
-        if dominio.solicitado_por_id is None or dominio.solicitado_por_id == usuario.pk:
-            raise PermissionError("La solicitud no cumple la separación de administradores.")
+    # Revalidar para evitar aprobar una solicitud modificada.
+    if dominio.estado != DominioOficial.Estado.PENDIENTE:
+        raise ValidationError("El dominio no está pendiente de aprobación.")
 
-        # Guardar el estado anterior del dominio.
+    if dominio.solicitado_por_id is None or dominio.solicitado_por_id == usuario.pk:
+        raise PermissionError("La solicitud no cumple la separación de administradores.")
+
+    # Guardar el estado anterior del dominio.
+    HistorialDominio.objects.create(
+        dominio_oficial=dominio,
+        dominio=dominio.dominio,
+        fuente_verificacion=dominio.fuente_verificacion,
+        fecha_verificacion=dominio.fecha_verificacion,
+        estado=dominio.estado,
+        solicitado_por=dominio.solicitado_por,
+        aprobado_por=dominio.aprobado_por,
+        aprobado_en=dominio.aprobado_en,
+        accion=HistorialDominio.Accion.APROBACION,
+        usuario=usuario,
+        motivo=motivo,
+    )
+
+    if anterior is not None:
         HistorialDominio.objects.create(
-            dominio_oficial=dominio,
-            dominio=dominio.dominio,
-            fuente_verificacion=dominio.fuente_verificacion,
-            fecha_verificacion=dominio.fecha_verificacion,
-            estado=dominio.estado,
-            solicitado_por=dominio.solicitado_por,
-            aprobado_por=dominio.aprobado_por,
-            aprobado_en=dominio.aprobado_en,
-            accion=HistorialDominio.Accion.APROBACION,
+            dominio_oficial=anterior,
+            dominio=anterior.dominio,
+            fuente_verificacion=anterior.fuente_verificacion,
+            fecha_verificacion=anterior.fecha_verificacion,
+            estado=anterior.estado,
+            solicitado_por=anterior.solicitado_por,
+            aprobado_por=anterior.aprobado_por,
+            aprobado_en=anterior.aprobado_en,
+            accion=HistorialDominio.Accion.MODIFICACION,
             usuario=usuario,
-            motivo=motivo.strip(),
+            motivo=f"Reemplazado por {dominio.dominio}: {motivo}",
         )
 
-        if anterior is not None:
-            HistorialDominio.objects.create(
-                dominio_oficial=anterior,
-                dominio=anterior.dominio,
-                fuente_verificacion=anterior.fuente_verificacion,
-                fecha_verificacion=anterior.fecha_verificacion,
-                estado=anterior.estado,
-                solicitado_por=anterior.solicitado_por,
-                aprobado_por=anterior.aprobado_por,
-                aprobado_en=anterior.aprobado_en,
-                accion=HistorialDominio.Accion.MODIFICACION,
-                usuario=usuario,
-                motivo=f"Reemplazado por {dominio.dominio}: {motivo.strip()}",
-            )
+    ahora = timezone.now()
 
-        ahora = timezone.now()
+    dominio.estado = DominioOficial.Estado.APROBADO
+    dominio.aprobado_por = usuario
+    dominio.aprobado_en = ahora
+    dominio.fecha_verificacion = ahora
 
-        dominio.estado = DominioOficial.Estado.APROBADO
-        dominio.aprobado_por = usuario
-        dominio.aprobado_en = ahora
-        dominio.fecha_verificacion = ahora
+    dominio.full_clean()
+    dominio.save(
+        update_fields=[
+            "estado",
+            "aprobado_por",
+            "aprobado_en",
+            "fecha_verificacion",
+        ]
+    )
 
-        dominio.full_clean()
-        dominio.save(
-            update_fields=[
-                "estado",
-                "aprobado_por",
-                "aprobado_en",
-                "fecha_verificacion",
-            ]
-        )
+    if anterior is not None:
+        anterior.estado = DominioOficial.Estado.RETIRADO
+        anterior.full_clean()
+        anterior.save(update_fields=["estado"])
 
-        if anterior is not None:
-            anterior.estado = DominioOficial.Estado.RETIRADO
-            anterior.full_clean()
-            anterior.save(update_fields=["estado"])
-
-        registrar_evento(
-            TipoEvento.CAMBIO_CATALOGO,
-            usuario=usuario,
-            objeto=f"catalogo.DominioOficial:{dominio.pk}",
-            motivo="Aprobación de dominio oficial",
-            detalle={
-                "accion": "aprobacion",
-                "dominio_id": dominio.pk,
-                "solicitante_id": dominio.solicitado_por_id,
-                "aprobador_id": usuario.pk,
-                "dominio_anterior_id": dominio.reemplaza_a_id,
-            },
-        )
-
+    registrar_evento(
+        TipoEvento.CAMBIO_CATALOGO,
+        usuario=usuario,
+        objeto=f"catalogo.DominioOficial:{dominio.pk}",
+        motivo="Aprobación de dominio oficial",
+        detalle={
+            "accion": "aprobacion",
+            "dominio_id": dominio.pk,
+            "solicitante_id": dominio.solicitado_por_id,
+            "aprobador_id": usuario.pk,
+            "dominio_anterior_id": dominio.reemplaza_a_id,
+        },
+    )
     return dominio
 
 

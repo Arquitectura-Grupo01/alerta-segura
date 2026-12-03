@@ -524,11 +524,16 @@ def test_el_inicio_y_la_cabecera_enlazan_a_la_guia(client):
 ])
 @pytest.mark.django_db
 def test_todo_resultado_desde_ten_cuidado_enlaza_a_la_guia(client, enlace):
+    # Desde la guía personalizada, el resultado abre la guía del caso con tres botones y
+    # deja a mano la guía general (tests/test_guia_caso.py prueba el resto).
     respuesta = client.post(reverse("analizar"), {"enlace": enlace}, follow=True)
     resultado = respuesta.content.decode()
     assert ">Seguro</h1>" not in resultado
-    for situacion in SITUACIONES:
-        assert f'href="/guia/#{situacion}"' in resultado
+    assert f'action="{reverse("guia_caso")}"' in resultado
+    for inicio in ("clic", "datos", "pago"):
+        assert f'name="inicio" value="{inicio}"' in resultado
+    assert re.search(r'<input type="hidden" name="contexto" value="[^"]+">', resultado)
+    assert 'href="/guia/"' in resultado
 
 
 def _caminos(situacion, dispositivo):

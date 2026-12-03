@@ -37,8 +37,13 @@ class Analisis(models.Model):
     dominio_origen = models.CharField(max_length=255, blank=True)
     # Redirecciones seguidas; vacío si no se pudo llegar al destino.
     redirecciones = models.PositiveSmallIntegerField(null=True, blank=True)
-    # Solo con Peligroso o Peligro alto: una URL puede llevar tokens personales.
+    # Solo con Peligroso o Peligro alto, y en su forma mínima (`core.enmascarado.
+    # url_para_guardar`): los valores de los parámetros y los tramos que parecen datos de
+    # una persona quedan como [DATO]. El análisis usó la dirección completa.
     url = models.CharField(max_length=2100, blank=True)
+    # SHA-256 de la dirección completa (`motor.reputacion.huella`), con la misma regla que
+    # `url`. Con ella la curación confirma la dirección exacta sin guardarla.
+    huella_url = models.CharField(max_length=64, blank=True)
     # Vacío cuando el análisis no permite dar un nivel: una entrada sin relación con
     # estafas, un dominio que no existe o una página que no responde, sin evidencia de
     # riesgo (`motor.estado.nivel_visible`). Las estadísticas de riesgo no lo cuentan.
@@ -98,5 +103,6 @@ class Analisis(models.Model):
         # La regla vive en el modelo para que ningún camino guarde la URL de un resultado leve.
         if self.nivel is None or self.nivel < Nivel.PELIGROSO:
             self.url = ""
+            self.huella_url = ""
             self.patron_ruta = ""
         super().save(*args, **kwargs)

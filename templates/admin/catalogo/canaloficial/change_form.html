@@ -1,0 +1,21 @@
+{% extends "admin/change_form.html" %}
+{% comment %}Ficha de un canal oficial: aprobar o rechazar si está pendiente, retirar o registrar una nueva verificación si está aprobado, y su historial.{% endcomment %}
+
+{% block object-tools-items %}
+{% if puede_cambiar and original.estado == "pendiente" %}<li><a href="{% url 'admin:catalogo_canaloficial_aprobar' original.pk %}">Aprobar con mi código</a></li><li><a href="{% url 'admin:catalogo_canaloficial_rechazar' original.pk %}">Rechazar</a></li>{% endif %}
+{% if puede_cambiar and original.estado == "aprobado" %}<li><a href="{% url 'admin:catalogo_canaloficial_verificar' original.pk %}">Registrar nueva verificación</a></li><li><a href="{% url 'admin:catalogo_canaloficial_retirar' original.pk %}">Retirar</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}
+
+{% block after_field_sets %}
+{% if original.vencido and original.estado == "aprobado" %}<p class="errornote">Este canal pasó su fecha de revisión. La guía no lo muestra como confirmado hasta que alguien lo vuelva a verificar.</p>{% endif %}
+<div class="bloque">
+  <h2>Historial</h2>
+  {% if historial %}
+  <table>
+    <thead><tr><th scope="col">Fecha</th><th scope="col">Acción</th><th scope="col">Estado anterior</th><th scope="col">Fuente</th><th scope="col">Cuenta</th><th scope="col">Motivo</th></tr></thead>
+    <tbody>{% for version in historial %}<tr><td>{{ version.fecha|date:"d/m/Y H:i" }}</td><td>{{ version.get_accion_display }}</td><td>{{ version.get_estado_display }}</td><td>{{ version.fuente_verificacion }}</td><td>{{ version.usuario }}</td><td>{{ version.motivo }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% else %}<p class="vacio">Sin cambios registrados.</p>{% endif %}
+</div>
+{% endblock %}

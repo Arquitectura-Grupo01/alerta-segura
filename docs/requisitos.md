@@ -151,7 +151,7 @@ El equipo todavía no decide cómo será, así que no se programa. El informe pr
 
 - Guarda fecha, tipo de entrada, veredicto, puntaje, dominio, marca suplantada y departamento aproximado.
 - La IP solo se usa en memoria para estimar la región y no se guarda.
-- La URL completa se guarda solo con Peligroso o superior. En otro caso, solo el dominio.
+- La URL se guarda solo con Peligroso o superior, en su forma mínima y con la huella de la completa. En otro caso, solo el dominio.
 - No guarda textos ni imágenes.
 
 ### Panel de estadísticas (al final)

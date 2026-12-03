@@ -1,5 +1,7 @@
 """Estafas frecuentes (tarea 33), acciones por modalidad y canal oficial de la marca (22)."""
 
+from datetime import date
+
 import pytest
 from django.urls import reverse
 
@@ -146,9 +148,11 @@ def catalogo(db):
         marca=marca, dominio="bancodeprueba.pe", estado=DominioOficial.Estado.APROBADO,
         fuente_verificacion="https://registro.example/ficha",
     )
+    # Se muestra solo un canal aprobado y sin vencer (catalogo/canales.py).
     CanalOficial.objects.create(
         marca=marca, tipo=CanalOficial.Tipo.APP, valor="App Banco de Prueba", activo=True,
         fuente_verificacion="https://registro.example/app",
+        estado=CanalOficial.Estado.APROBADO, revisar_antes=date(2099, 1, 1),
     )
     CanalOficial.objects.create(
         marca=marca, tipo=CanalOficial.Tipo.TELEFONO, valor="01 000 0000", activo=False,

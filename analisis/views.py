@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from analisis import caso
 from analisis import contenido as analisis_de_contenido
 from analisis.imagen import MAX_BYTES as MAX_BYTES_IMAGEN
 from analisis.imagen import VACIA, ImagenInvalida
@@ -162,6 +163,7 @@ def resultado(request, publico):
         "fecha": analisis.fecha_analisis,
         "hace": hace_cuanto(segundos) if analisis.desde_cache else "",
         "mostrar_guia": _mostrar_guia(nivel),
+        "contexto_caso": _contexto_caso(analisis, nivel),
         "publico": analisis.publico,
         # Tras enviar un reporte, la página agradece en lugar de mostrar otra vez las opciones.
         "reporte": _reporte_recibido(request),
@@ -208,6 +210,7 @@ def _resultado_de_contenido(request, analisis: Analisis):
         "modelo": analisis.contenido.get("modelo") or {},
         "fecha": analisis.fecha_analisis,
         "mostrar_guia": _mostrar_guia(nivel),
+        "contexto_caso": _contexto_caso(analisis, nivel),
         "publico": analisis.publico,
         "reporte": _reporte_recibido(request),
     }
@@ -233,6 +236,11 @@ def _mostrar_guia(nivel: Nivel | None) -> bool:
     return nivel is not None and nivel >= Nivel.TEN_CUIDADO
 
 
+def _contexto_caso(analisis: Analisis, nivel: Nivel | None) -> str:
+    """El contexto firmado para la guía del caso: la entidad y códigos, sin datos."""
+    return caso.firmar(caso.contexto_de(analisis)) if _mostrar_guia(nivel) else ""
+
+
 def _reporte_recibido(request) -> str:
     reporte = request.GET.get("reporte", "")
     return reporte if reporte in REPORTES_RECIBIDOS else ""
@@ -243,9 +251,10 @@ def _marca(nombre: str) -> Marca | None:
     un canal que el catálogo corrige se ve corregido también en resultados anteriores."""
     if not nombre:
         return None
-    canales = CanalOficial.objects.filter(
-        marca__nombre=nombre, marca__activa=True, activo=True
-    ).exclude(tipo=CanalOficial.Tipo.REPORTE)
+    # Solo los aprobados y vigentes: uno vencido deja de mostrarse como oficial.
+    canales = CanalOficial.objects.vigentes().filter(marca__nombre=nombre).exclude(
+        tipo=CanalOficial.Tipo.REPORTE
+    )
     return Marca(
         nombre, tuple((canal.get_tipo_display(), canal.valor) for canal in canales)
     )

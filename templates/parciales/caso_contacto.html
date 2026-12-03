@@ -1,0 +1,13 @@
+{% if contacto %}{% if contacto.canales %}
+<dl class="caso-canales">
+  {% for canal in contacto.canales %}
+  <div>
+    <dt>{{ canal.etiqueta }}{% if canal.alcance %}, {{ canal.alcance }}{% endif %}</dt>
+    <dd class="caso-valor">{% if canal.marcar %}<a href="tel:{{ canal.marcar }}">{{ canal.valor }}</a>{% elif canal.enlace %}<a href="{{ canal.enlace }}" rel="noopener noreferrer">{{ canal.valor }}</a>{% else %}{{ canal.valor }}{% endif %}</dd>
+    {% if canal.disponibilidad %}<dd>{{ canal.disponibilidad }}</dd>{% endif %}
+    {% if canal.restricciones %}<dd>{{ canal.restricciones }}</dd>{% endif %}
+    <dd class="caso-fuente">Fuente: <a href="{{ canal.fuente }}" rel="noopener noreferrer">{{ canal.sitio }}</a>, revisada el {{ canal.verificado }}{% if canal.a_mano %} a mano por el equipo{% endif %}.</dd>
+  </div>
+  {% endfor %}
+</dl>
+{% else %}<p class="caso-sin-canal">{{ contacto.sin_canal }}</p>{% endif %}{% endif %}

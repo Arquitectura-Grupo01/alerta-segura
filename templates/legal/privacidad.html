@@ -25,7 +25,7 @@
         <li>El departamento desde donde se hizo el análisis, solo como estimación. Sale de una base de DB-IP que está en nuestro servidor, así que tu dirección IP no se envía a nadie y no se guarda. Es aproximado: una conexión de celular puede aparecer como Lima.</li>
         <li>El nombre de la web que abre el enlace y, si pasa antes por otra dirección, el de la primera.</li>
         <li>Las señales que encontramos y lo que respondió cada servicio de seguridad: si la tiene reportada, si no tiene datos o si no respondió.</li>
-        <li>La dirección completa, solo si el resultado es Peligroso o Peligro alto. En los demás casos guardamos solo el nombre de la web, porque una dirección puede traer datos tuyos.</li>
+        <li>La dirección, solo si el resultado es Peligroso o Peligro alto, y con los valores que pueden ser tuyos tapados: lo que va después de un signo igual, los números largos y los códigos de la ruta. Junto a ella, una huella de la dirección completa que no permite leerla. En los demás casos guardamos solo el nombre de la web.</li>
       </ul>
       <p>Con esto mejoramos las reglas y vemos qué estafas circulan. Nada de esto dice quién hizo la consulta.</p>
     </section>
@@ -36,6 +36,17 @@
         <li><b>Si nos dices que el resultado está mal:</b> qué opción elegiste, la fecha y de qué análisis se trata. No guardamos nada sobre ti.</li>
         <li><b>Si eres dueño de una web y nos pides revisarla:</b> el nombre de la web y tu mensaje. Si escribes un correo, un teléfono, un DNI, una cuenta o un monto, lo tapamos antes de guardarlo.</li>
         <li><b>Lo que sabemos de cada web:</b> sus señales propias, como los trucos en su dirección o si imita a una marca. De una dirección guardamos solo una huella que no permite leerla.</li>
+      </ul>
+    </section>
+
+    <section class="guia-caso" aria-labelledby="t-tu-caso">
+      <h2 id="t-tu-caso">Si pides los pasos para tu caso</h2>
+      <p>Después de un resultado de Ten cuidado o más, puedes contarnos qué hiciste para recibir pasos en orden. Lo que marques viaja a nuestro servidor como opciones cerradas, por ejemplo «pagué con Yape» o «Android», junto con la entidad que detectamos en el análisis. No viajan la dirección, el texto ni la imagen que analizaste.</p>
+      <ul class="guia-lista">
+        <li>No guardamos tus respuestas ni las unimos a tu análisis. Tampoco las anotamos en los registros del servidor.</li>
+        <li>No te pedimos claves, DNI, números de tarjeta o de cuenta, códigos ni capturas.</li>
+        <li>Si nuestro modelo ayuda a ordenar las explicaciones, recibe solo esas opciones y el nombre de la entidad. Guardamos un día qué textos eligió para un caso igual, sin nada que diga quién preguntó.</li>
+        <li>La guía general de situaciones no envía nada: lo que elijas ahí se queda en tu equipo.</li>
       </ul>
     </section>
 

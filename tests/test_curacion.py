@@ -6,6 +6,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 
 from analisis.models import Analisis
+from analisis.normalizacion import normalizar_url
 from core import sondeo
 from core.cuentas import crear_cuenta_interna
 from core.models import EventoAuditoria, TipoEvento
@@ -158,8 +159,11 @@ def test_descartar_no_toca_la_reputacion_ni_la_cache(peligroso, analista):
 def test_confirmar_solo_las_direcciones_reportadas(peligroso, analista):
     _, consola = analista
     decidir(consola, "ejemplo.pe", "confirmar", solo_direcciones=True)
+    # El análisis guarda la forma mínima de la dirección y la huella de la completa: la
+    # confirmación vale para la dirección que se analizó, no para la recortada.
+    assert peligroso.huella_url == huella(normalizar_url(URL))
     assert Reputacion.objects.get(
-        tipo=Reputacion.Tipo.URL, clave=huella(peligroso.url),
+        tipo=Reputacion.Tipo.URL, clave=huella(normalizar_url(URL)),
     ).confirmado_por_analista
     assert not Reputacion.objects.get(
         tipo=Reputacion.Tipo.DOMINIO, clave="ejemplo.pe",

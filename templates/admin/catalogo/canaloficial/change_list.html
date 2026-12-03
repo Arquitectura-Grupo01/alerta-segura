@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+{% block object-tools-items %}
+{% if perms.catalogo.add_canaloficial %}<li><a href="{% url 'admin:catalogo_canaloficial_solicitar' %}" class="addlink">Solicitar canal oficial</a></li>{% endif %}
+{% if perms.catalogo.change_canaloficial %}<li><a href="{% url 'admin:catalogo_canaloficial_lote' %}">Aprobar en lote</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}

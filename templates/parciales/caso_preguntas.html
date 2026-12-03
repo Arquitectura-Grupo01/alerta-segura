@@ -1,0 +1,18 @@
+{% comment %}
+  Contenido del formulario de preguntas de la guía del caso (templates/guia_caso.html). El
+  formulario y su token de CSRF quedan en la página; aquí van el contexto, los campos y el botón.
+{% endcomment %}
+{{ formulario.contexto }}
+{% if paso == "preguntas" %}
+<input type="hidden" name="paso" value="preguntas">
+{% include "parciales/caso_campo.html" with campo=formulario.hechos %}
+{% include "parciales/caso_campo.html" with campo=formulario.equipo %}
+{% if pide_entidad %}{% include "parciales/caso_campo.html" with campo=formulario.entidad %}{% endif %}
+{% else %}
+<input type="hidden" name="paso" value="detalle">
+{% for nombre, valor in ocultos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">
+{% endfor %}
+{% for campo in campos %}{% include "parciales/caso_campo.html" %}{% endfor %}
+{% endif %}
+<p class="caso-privacidad">{{ textos.privacidad_preguntas }}</p>
+<p class="caso-enviar"><button class="boton-analizar" type="submit">Ver mis pasos<svg aria-hidden="true" focusable="false" width="18" height="18"><use href="#i-flecha"/></svg></button></p>

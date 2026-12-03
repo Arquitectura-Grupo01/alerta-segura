@@ -124,7 +124,12 @@ def resolver_caso(*, dominio, decision, solo_direcciones, justificacion, usuario
         solicitudes = list(solicitudes.select_for_update())
         if not reportes and not solicitudes:
             raise ValidationError("Este caso ya no tiene pendientes.")
-        urls = sorted({r.analisis.url for r in reportes if r.analisis.url})
+        # Un análisis guarda la forma mínima de la dirección y la huella de la completa. Uno
+        # anterior a la huella guardaba la dirección completa: su huella sale de ella.
+        urls = sorted({
+            r.analisis.huella_url or reputacion.huella(r.analisis.url)
+            for r in reportes if r.analisis.huella_url or r.analisis.url
+        })
         if solo_direcciones and decision != Decision.DESCARTAR and not urls:
             raise ValidationError(
                 "No hay direcciones guardadas para este caso: decide sobre toda la web."
@@ -138,8 +143,8 @@ def resolver_caso(*, dominio, decision, solo_direcciones, justificacion, usuario
         })
         if decision != Decision.DESCARTAR:
             confirmado = decision == Decision.CONFIRMAR
-            for url in (urls if solo_direcciones else [""]):
-                reputacion.marcar_confirmado(dominio, confirmado, url=url)
+            for huella_url in (urls if solo_direcciones else [""]):
+                reputacion.marcar_confirmado(dominio, confirmado, huella_url=huella_url)
         resolucion = {
             "estado": "resuelto",
             "decision": decision.value,

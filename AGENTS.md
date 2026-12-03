@@ -89,7 +89,7 @@ Datos del ciudadano:
 - Las capturas no se guardan: nada de `ImageField` ni `FileField` para ellas. El archivo temporal se borra al terminar, también si el análisis falla.
 - Uploads: solo JPG, PNG o WEBP de 5 MB como máximo, con el tipo validado por la firma del archivo y no por la extensión.
 - No guardes direcciones IP. El rate limit guarda solo un HMAC de la IP, con vigencia de una hora.
-- La URL completa se guarda solo con veredicto Peligroso o Peligro alto; si no, solo el dominio. Una URL puede llevar tokens personales.
+- La URL se guarda solo con veredicto Peligroso o Peligro alto, en su forma mínima (`core.enmascarado.url_para_guardar`) y con la huella SHA-256 de la completa; si no, solo el dominio. Una URL puede llevar tokens personales.
 - El ciudadano no tiene registro, login ni más cookies que la de CSRF.
 
 Motor, caché y fuentes externas. Cada regla de esta lista tiene su propio test:
@@ -117,7 +117,7 @@ Consola interna:
 - Cuatro niveles con estos textos exactos, siempre con color, ícono y palabra a la vez. Nunca "100 % seguro"; en el nivel más bajo se aclara que la plataforma orienta y no garantiza.
 - Colores: Seguro `#467A5E`, Ten cuidado `#8F6824`, Peligroso `#B4533F`, Peligro alto `#8E2F2A`, texto `#162A38`, fondo `#F7F7F5` y tarjetas blancas. Cada color tiene contraste de 4,5:1 o más sobre ambos fondos (WCAG AA); uno nuevo o modificado también debe tenerlo.
 - La pantalla de resultado sigue este orden: nivel, de 3 a 5 motivos, "Qué hacer" con al menos una acción y el enlace "Ver detalle técnico", colapsado por defecto. Se envía con `Cache-Control: no-store`.
-- Desde Ten cuidado se muestra la guía para quien ya hizo clic, entregó datos o pagó. Esa guía no pide ningún dato.
+- Desde Ten cuidado se muestra la guía para quien ya hizo clic, entregó datos o pagó. Solo hace preguntas cerradas, no pide datos personales y no guarda las respuestas (`analisis/caso.py`).
 - El destino de un QR se muestra como texto no clicable.
 - Textos sin jerga: "página falsa" en lugar de "phishing", "web creada hace 3 días" en lugar de "dominio reciente".
 - Áreas táctiles de 48 × 48 px como mínimo y navegación por teclado con foco visible.
