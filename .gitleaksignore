@@ -1,0 +1,3 @@
+# Falsos positivos revisados. Cada línea es la huella exacta de un hallazgo, no una regla.
+# tests/test_privacidad_guia.py: token ficticio de una prueba de privacidad (commit aa62030).
+aa62030cd9674d543aaf5aba50177acc5a8adb8b:tests/test_privacidad_guia.py:generic-api-key:30

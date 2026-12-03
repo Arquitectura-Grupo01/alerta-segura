@@ -511,7 +511,7 @@ def test_la_pagina_del_plan_es_accesible_y_sin_scripts_en_linea(client, catalogo
     html = client.post(reverse("guia_caso"), {
         "contexto": token, "paso": "preguntas", "hechos": ["abri"], "equipo": "android",
     }).content.decode()
-    assert re.findall(r"<script[^>]*>", html) == [
+    assert re.findall(r"<script[^>]*>", html, flags=re.IGNORECASE) == [
         '<script src="/static/js/accesibilidad.js">',
         '<script src="/static/js/pwa.js" defer>',
         '<script src="/static/js/caso.js" defer>',

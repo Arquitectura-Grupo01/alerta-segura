@@ -27,9 +27,10 @@ from inteligencia.fuentes import Fuente
 from motor.reputacion import huella
 from motor.riesgo import Nivel
 
-TOKEN = "Zx81Qp27Lm55Vb09"
+# Valor ficticio de baja entropía: uno que parezca una clave lo marca gitleaks.
+CODIGO = "codigoficticio0042"
 DNI = "45678912"
-URL = f"https://ingreso-bancoficticio.example/u/{DNI}/clave?token={TOKEN}&correo=ana%40correo.example"
+URL = f"https://ingreso-bancoficticio.example/u/{DNI}/clave?token={CODIGO}&correo=ana%40correo.example"
 
 
 class Detecta(Fuente):
@@ -73,10 +74,10 @@ def test_un_analisis_peligroso_guarda_la_forma_minima_y_la_huella(client, monkey
     client.post(reverse("analizar"), {"enlace": URL})
     analisis = Analisis.objects.get()
     assert analisis.nivel >= Nivel.PELIGROSO
-    assert TOKEN not in analisis.url and DNI not in analisis.url and "ana" not in analisis.url
+    assert CODIGO not in analisis.url and DNI not in analisis.url and "ana" not in analisis.url
     assert analisis.huella_url == huella(normalizar_url(URL))
     fila = Analisis.objects.filter(pk=analisis.pk).values().get()
-    assert not any(TOKEN in str(valor) or DNI in str(valor) for valor in fila.values())
+    assert not any(CODIGO in str(valor) or DNI in str(valor) for valor in fila.values())
 
 
 @pytest.mark.django_db
@@ -99,10 +100,10 @@ def test_la_limpieza_de_direcciones_viejas_cuenta_primero_y_aplica_con_permiso()
     salida = StringIO()
     call_command("minimizar_urls", stdout=salida)
     vieja.refresh_from_db()
-    assert "Cambiarían 1" in salida.getvalue() and TOKEN in vieja.url
+    assert "Cambiarían 1" in salida.getvalue() and CODIGO in vieja.url
     call_command("minimizar_urls", aplicar=True, stdout=StringIO())
     vieja.refresh_from_db()
-    assert TOKEN not in vieja.url and DNI not in vieja.url
+    assert CODIGO not in vieja.url and DNI not in vieja.url
     assert vieja.huella_url == huella(normalizar_url(URL))
     assert vieja.nivel == Nivel.PELIGROSO
     assert EventoAuditoria.objects.filter(tipo=TipoEvento.PURGA_DATOS).count() == 1
@@ -169,10 +170,10 @@ def test_la_guia_del_caso_no_deja_datos_en_logs_ni_en_caches(client, monkeypatch
     client.post(reverse("guia_caso"), respuestas)
     client.post(reverse("guia_caso_redaccion"), respuestas)
     registros = caplog.text
-    for dato in (TOKEN, DNI, token, str(analisis.publico)):
+    for dato in (CODIGO, DNI, token, str(analisis.publico)):
         assert dato not in registros
     for nombre in ("default", "tecnica", "resultados"):
         for valor in caches[nombre]._cache.values():
             crudo = pickle.dumps(valor) if not isinstance(valor, bytes) else valor
-            assert TOKEN.encode() not in crudo and DNI.encode() not in crudo
+            assert CODIGO.encode() not in crudo and DNI.encode() not in crudo
             assert token.encode() not in crudo
