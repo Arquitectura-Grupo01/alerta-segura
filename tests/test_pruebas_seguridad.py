@@ -373,7 +373,10 @@ def consola_con_datos_hostiles(ingresar_consola):
 def test_ninguna_pagina_de_la_consola_devuelve_html_hostil_sin_escapar(consola_con_datos_hostiles):
     consola, analisis = consola_con_datos_hostiles
     rutas = [*rutas_internas(), reverse("admin:curacion_caso", args=["ejemplo.pe"]),
-             reverse("admin:panel"), reverse("admin:panel") + "?dominio=" + HTML_HOSTIL]
+             reverse("admin:index") + "?dominio=" + HTML_HOSTIL,
+             reverse("admin:consola_explorador") + "?q=" + HTML_HOSTIL + "&origen=todos",
+             reverse("admin:consola_explorador") + "?marca=" + HTML_HOSTIL,
+             reverse("admin:consola_detalle", args=[analisis.pk])]
     rutas.append(reverse("admin:analisis_analisis_change", args=[analisis.pk]))
     consola.raise_request_exception = False
     revisadas = 0
@@ -381,8 +384,10 @@ def test_ninguna_pagina_de_la_consola_devuelve_html_hostil_sin_escapar(consola_c
         respuesta = consola.get(ruta)
         # Un identificador que no es un número no puede dar un error 500.
         assert respuesta.status_code != 500, ruta
-        # Un CSV no se interpreta como HTML; sus fórmulas las cubre test_panel.py.
-        if respuesta.status_code != 200 or respuesta.headers["Content-Type"].startswith("text/csv"):
+        # Un CSV o un XLSX no se interpretan como HTML; sus fórmulas las cubre
+        # test_consola_exportar.py.
+        if respuesta.status_code != 200 or not respuesta.headers["Content-Type"].startswith(
+                "text/html"):
             continue
         revisadas += 1
         cuerpo = b"".join(respuesta.streaming_content) if respuesta.streaming else respuesta.content

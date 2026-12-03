@@ -123,43 +123,46 @@ def _verificar_codigo(usuario, codigo):
 class ConsolaAdminSite(admin.AdminSite):
     """La consola interna.
 
-    Las demás apps le agregan páginas propias con `agregar_vista` y tarjetas al inicio con
-    `agregar_acceso`, desde su admin.py. Así core no importa de ninguna otra app.
+    Las demás apps le agregan páginas propias con `agregar_vista` y la portada con
+    `definir_inicio`, desde su admin.py. Así core no importa de ninguna otra app. Las
+    pantallas propias viven en la app consola; los formularios del admin de Django siguen
+    disponibles como administración técnica, con el mismo marco (templates/admin/base.html),
+    la misma sesión con segundo factor y los mismos permisos.
     """
 
     site_header = "Consola de Alerta Segura"
     site_title = "Consola de Alerta Segura"
-    index_title = "Inicio"
+    index_title = "Administración técnica"
     login_form = FormularioIngreso
     login_template = "admin/ingreso.html"
-    index_template = "admin/consola_inicio.html"
     # Los enlaces "Ver en el sitio" llevarían a la portada pública; no aportan nada aquí.
     site_url = None
+    # El menú de la consola reemplaza a la barra lateral del admin.
+    enable_nav_sidebar = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._vistas = []
-        self._accesos = []
+        self._inicio = None
 
     def agregar_vista(self, ruta, vista, nombre):
         """Agrega una página propia de la consola. Pasa por admin_view: exige sesión con
         segundo factor; cada vista revisa además el permiso de su rol."""
         self._vistas.append(path(ruta, self.admin_view(vista), name=nombre))
 
-    def agregar_acceso(self, acceso, orden=50):
-        """Agrega una tarjeta al inicio. `acceso(request)` devuelve un diccionario con
-        titulo, descripcion, url y cifra (None si no tiene), o None si la cuenta no lo ve.
-        Las tarjetas se ordenan por `orden`, de menor a mayor."""
-        self._accesos.append((orden, acceso))
-        self._accesos.sort(key=lambda par: par[0])
+    def definir_inicio(self, vista):
+        """La vista de la portada de la consola. Recibe la solicitud ya autorizada."""
+        self._inicio = vista
 
     def get_urls(self):
         # Antes que las del admin, que terminan con una ruta que atrapa todo.
         return [*self._vistas, *super().get_urls()]
 
     def index(self, request, extra_context=None):
-        accesos = [tarjeta for _, acceso in self._accesos if (tarjeta := acceso(request))]
-        return super().index(request, {**(extra_context or {}), "accesos": accesos})
+        # admin_view ya exigió la sesión con segundo factor antes de llegar aquí.
+        if self._inicio is not None:
+            return self._inicio(request)
+        return super().index(request, extra_context)
 
     def has_permission(self, request):
         """Cuenta interna activa y con el segundo factor verificado en esta sesión."""

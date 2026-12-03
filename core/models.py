@@ -20,6 +20,7 @@ class TipoEvento(models.TextChoices):
     DESTINO_BLOQUEADO = "destino_bloqueado", "Destino bloqueado por anti-SSRF"
     ALERTA_SEGURIDAD = "alerta_seguridad", "Alerta de seguridad"
     PURGA_DATOS = "purga_datos", "Purga de datos vencidos"
+    EXPORTACION = "exportacion", "Exportación de datos"
 
 
 class EventoQuerySet(models.QuerySet):
@@ -116,3 +117,28 @@ class InvalidacionDominio(models.Model):
 
     def __str__(self):
         return f"{self.dominio}: {self.contador}"
+
+
+class ContadorDiario(models.Model):
+    """Cuántas veces pasó algo en un día de Lima, para lo que no deja otra huella.
+
+    Lo usan la guía del caso, los tiempos de respuesta y los 429 (core/contadores.py). Solo
+    guarda totales: ni quién, ni qué respondió, ni un identificador que una un evento con
+    otro. `evento` y `valor` salen de una lista cerrada, nunca de lo que mandó la persona.
+    """
+
+    dia = models.DateField()
+    evento = models.CharField(max_length=40)
+    valor = models.CharField(max_length=40, blank=True, default="")
+    cantidad = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "contador diario"
+        verbose_name_plural = "contadores diarios"
+        constraints = [
+            models.UniqueConstraint(fields=["dia", "evento", "valor"], name="contador_unico"),
+        ]
+        indexes = [models.Index(fields=["evento", "dia"], name="contador_evento_dia")]
+
+    def __str__(self):
+        return f"{self.dia} {self.evento} {self.valor}: {self.cantidad}"

@@ -1,0 +1,77 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block acciones %}
+<a class="boton" href="{% url 'admin:consola_xlsx' %}?{{ exportar }}" data-descarga><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>Excel</span></a>
+<a class="boton" href="{% url 'admin:consola_csv' %}?{{ exportar }}" data-descarga><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>CSV</span></a>
+{% if puede_ver_direcciones %}<a class="boton" href="{% url 'admin:consola_xlsx' %}?{{ exportar }}&amp;direcciones=1" data-descarga title="Incluye la dirección recibida y el destino completos. Queda en la auditoría."><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>Excel con direcciones completas</span></a>{% endif %}
+{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+
+<div class="mb-3 flex flex-wrap items-end justify-between gap-3">
+  <p class="text-[0.875rem]" role="status"><strong>{{ pagina.paginator.count|miles }}</strong> fila{{ pagina.paginator.count|pluralize }}{% if filtros.origen == "consultas" %} (consultas de la persona; los enlaces sacados de capturas, QR y textos se ven con «Filas: todas»){% endif %}.</p>
+  <details class="relative no-imprimir">
+    <summary class="boton">Columnas</summary>
+    <form class="absolute right-0 z-20 mt-2 w-72 space-y-1 rounded-xl border border-linea-fuerte bg-superficie-alta p-4 shadow-lg shadow-black/40" method="get">
+      <fieldset><legend class="mb-2 text-[0.8125rem] text-secundario">Columnas visibles</legend>
+      {% for clave, titulo, defecto in todas_las_columnas %}
+      <label class="flex min-h-9 items-center gap-2 text-[0.875rem]"><input type="checkbox" name="col" value="{{ clave }}"{% if clave in columnas %} checked{% endif %}> {{ titulo }}</label>
+      {% endfor %}</fieldset>
+      {% for clave, valor in filtros.parametros.items %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}
+      <input type="hidden" name="orden" value="{{ orden }}"><input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+      <button class="boton boton-principal mt-2 w-full" type="submit">Mostrar</button>
+    </form>
+  </details>
+</div>
+
+{% if filas %}
+<div class="tabla-caja">
+  <table class="tabla">
+    <caption>Análisis filtrados, página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</caption>
+    <thead><tr>
+      <th scope="col" class="corto">N.°</th>
+      {% for e in encabezados %}<th scope="col"{% if e.numero %} class="numero"{% endif %}{% if e.sentido %} aria-sort="{{ e.sentido }}"{% endif %}>{% if e.enlace %}<a href="?{{ e.enlace }}">{{ e.titulo }}<svg class="icono size-3.5" aria-hidden="true"><use href="#i-orden"/></svg></a>{% else %}{{ e.titulo }}{% endif %}</th>{% endfor %}
+    </tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr>
+        <td class="corto"><a href="{% url 'admin:consola_detalle' f.a.pk %}">{{ f.a.pk }}</a></td>
+        {% for clave in columnas %}
+          {% if clave == "fecha" %}<td class="whitespace-nowrap">{{ f.a.fecha|date:"d/m/Y H:i" }}</td>
+          {% elif clave == "tipo" %}<td class="whitespace-nowrap">{{ f.tipo }}{% if f.derivado %} <span class="tenue">de <a href="{% url 'admin:consola_detalle' f.a.origen_id %}">n.° {{ f.a.origen_id }}</a></span>{% endif %}</td>
+          {% elif clave == "resultado" %}<td>{% nivel f.a.nivel f.a.estado %}</td>
+          {% elif clave == "estado" %}<td>{{ f.estado }}</td>
+          {% elif clave == "web" %}<td class="mono min-w-52 whitespace-nowrap">{{ f.a.dominio|default:"Sin web" }}</td>
+          {% elif clave == "origen_web" %}<td class="mono partir">{{ f.a.dominio_origen }}</td>
+          {% elif clave == "direccion" %}<td class="mono partir min-w-72 max-w-md">{{ f.direccion|default:"" }}</td>
+          {% elif clave == "marca" %}<td>{{ f.a.marca_suplantada }}</td>
+          {% elif clave == "modalidad" %}<td>{{ f.modalidad }}</td>
+          {% elif clave == "puntaje" %}<td class="numero">{{ f.a.puntaje }}</td>
+          {% elif clave == "cobertura" %}<td class="numero">{{ f.a.cobertura|floatformat:0 }} %</td>
+          {% elif clave == "cache" %}<td>{{ f.a.desde_cache|yesno:"Sí,No" }}</td>
+          {% elif clave == "enlaces" %}<td class="numero">{% if f.a.n_enlaces %}<a href="?{% con filtros padre=f.a.pk origen='todos' %}">{{ f.a.n_enlaces }}</a>{% else %}0{% endif %}</td>
+          {% elif clave == "reportes" %}<td class="numero">{{ f.a.n_reportes }}</td>
+          {% elif clave == "reglas" %}<td class="mono">{{ f.a.version_reglas }}</td>{% endif %}
+        {% endfor %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="paginacion">
+  <p>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}. Filas {{ pagina.start_index }} a {{ pagina.end_index }}.</p>
+  <nav aria-label="Páginas">
+    {% if pagina.has_previous %}<a class="boton" href="?{{ enlace_paginas }}&amp;pagina=1">Primera</a><a class="boton" href="?{{ enlace_paginas }}&amp;pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+    {% if pagina.has_next %}<a class="boton" href="?{{ enlace_paginas }}&amp;pagina={{ pagina.next_page_number }}">Siguiente</a><a class="boton" href="?{{ enlace_paginas }}&amp;pagina={{ pagina.paginator.num_pages }}">Última</a>{% endif %}
+  </nav>
+  <form method="get" class="flex items-center gap-2">
+    {% for clave, valor in filtros.parametros.items %}<input type="hidden" name="{{ clave }}" value="{{ valor }}">{% endfor %}{% for c in columnas %}<input type="hidden" name="col" value="{{ c }}">{% endfor %}<input type="hidden" name="orden" value="{{ orden }}">
+    <label for="por-pagina" class="text-[0.8125rem]">Filas por página</label>
+    <select class="entrada w-auto" id="por-pagina" name="por_pagina">{% for n in opciones_por_pagina %}<option value="{{ n }}"{% if n == por_pagina %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <button class="boton" type="submit">Cambiar</button>
+  </form>
+</div>
+{% else %}
+<p class="vacio">Ningún análisis cumple estos filtros en el período {{ filtros.periodo.etiqueta }}. Prueba con un período más largo o quita filtros.</p>
+{% endif %}
+{% endblock %}

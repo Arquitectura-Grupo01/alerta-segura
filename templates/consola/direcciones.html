@@ -1,0 +1,68 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block acciones %}
+<a class="boton" href="{% url 'admin:consola_explorador' %}?{% con datos.filtros origen='todos' %}">Abrir en el explorador</a>
+{% if puede_ver_direcciones %}<a class="boton" href="{% url 'admin:consola_xlsx' %}?{% con datos.filtros origen='todos' %}&amp;direcciones=1" data-descarga><svg class="icono" aria-hidden="true"><use href="#i-descargar"/></svg><span>Excel con direcciones completas</span></a>{% endif %}
+{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+{% with t=datos.totales %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Enlaces analizados</dt><dd><span class="cifra-valor">{{ t.enlaces|miles }}</span><p class="tarjeta-nota">{{ t.pegados|miles }} pegados y {{ t.derivados|miles }} sacados de capturas, QR y textos.</p></dd></div>
+  <div class="cifra"><dt>Direcciones exactas distintas</dt><dd><span class="cifra-valor">{{ t.exactas|miles }}</span><p class="tarjeta-nota">De {{ t.con_direccion|miles }} enlaces con la dirección guardada. Si son pocas frente a los enlaces, muchas personas consultan lo mismo.</p>{% include "consola/parciales/definicion.html" with metrica=metricas.direcciones_distintas %}</dd></div>
+  <div class="cifra"><dt>Formas normalizadas y webs</dt><dd><span class="cifra-valor">{{ t.normalizadas|miles }}<span class="cifra-unidad">normalizadas</span></span><p class="tarjeta-nota">En {{ t.dominios|miles }} web{{ t.dominios|pluralize }} de destino. La forma normalizada junta las que solo difieren en el fragmento o en utm_.</p></dd></div>
+  <div class="cifra"><dt>Llevaban a otra web</dt><dd><span class="cifra-valor">{{ t.otra_web|miles }}</span><p class="tarjeta-nota">{{ t.con_redireccion|miles }} con redirecciones; {{ t.acortados|miles }} usaron un acortador y en {{ t.acortados_con_destino|miles }} se vio el destino.</p></dd></div>
+</dl>
+{% if not datos.desde %}
+<p class="aviso mt-4">Todavía no hay direcciones completas guardadas. Se guardan desde el 3 de diciembre de 2026; antes solo quedaba la forma mínima de los resultados Peligroso o más.</p>
+{% else %}
+<p class="mt-3 text-[0.8125rem] text-secundario">Direcciones completas guardadas desde el {{ datos.desde|date:"j \d\e F \d\e Y" }}. Los enlaces anteriores solo tienen la web y, si eran Peligroso o más, la forma mínima.</p>
+{% endif %}
+{% endwith %}
+
+<section class="seccion" aria-labelledby="t-exactas">
+  <div class="seccion-cabeza"><div><h2 id="t-exactas">Direcciones exactas más consultadas</h2><p>Agrupa por la dirección tal como llegó. {% if puede_ver_direcciones %}Se muestran completas porque tu cuenta tiene el permiso; no son enlaces que se abran.{% else %}Se muestra la forma mínima: la completa requiere el permiso de administrador.{% endif %}</p></div></div>
+  {% if datos.exactas %}
+  <div class="tabla-caja"><table class="tabla">
+    <caption>Direcciones exactas</caption>
+    <thead><tr><th scope="col">Dirección</th><th scope="col">Resultado más alto</th><th class="numero" scope="col">Análisis</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Destinos</th><th scope="col">Primera y última vez</th></tr></thead>
+    <tbody>{% for fila in datos.exactas %}<tr>
+      <td class="mono partir min-w-64 max-w-xl">{% if puede_ver_direcciones %}{{ fila.direccion_recibida__url }}{% else %}{{ fila.direccion_recibida__dominio }}{{ fila.direccion_recibida__patron }}{% endif %}{% if fila.direccion_recibida__recortada %} <span class="error-campo">(cortada)</span>{% endif %}<br><a class="text-[0.8125rem]" href="{{ url_explorador }}?{{ fila.enlace }}">Ver sus análisis</a></td>
+      <td>{% nivel fila.nivel %}</td><td class="numero">{{ fila.cantidad|miles }}</td><td class="numero">{{ fila.consultas|miles }}</td><td class="numero">{{ fila.destinos }}</td>
+      <td class="whitespace-nowrap text-[0.8125rem]">{{ fila.primera|date:"d/m H:i" }}<br><span class="tenue">{{ fila.ultima|date:"d/m H:i" }}</span></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vacio">Ningún enlace del período tiene su dirección guardada.</p>{% endif %}
+</section>
+
+<div class="seccion grid gap-4 2xl:grid-cols-2">
+  <section class="tarjeta" aria-labelledby="t-patrones">
+    <h2 id="t-patrones" class="tarjeta-titulo">Patrones de ruta recurrentes</h2>
+    <p class="tarjeta-nota mb-3">Misma web y misma forma de ruta, con los tramos que identifican cambiados por {x} o {n}. Junta páginas de una campaña que cambian el token de cada víctima.</p>
+    {% if datos.patrones %}<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Patrones</caption>
+      <thead><tr><th scope="col">Web y patrón</th><th class="numero" scope="col">Análisis</th><th class="numero" scope="col">Exactas</th><th scope="col">Nivel</th></tr></thead>
+      <tbody>{% for p in datos.patrones %}<tr><td class="mono partir"><a href="{{ url_explorador }}?{{ p.enlace }}">{{ p.direccion_recibida__dominio }}{{ p.direccion_recibida__patron|default:"/" }}</a></td><td class="numero">{{ p.cantidad }}</td><td class="numero">{{ p.exactas }}</td><td>{% nivel p.nivel %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="vacio">Sin patrones en el período.</p>{% endif %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-dominios">
+    <h2 id="t-dominios" class="tarjeta-titulo">Webs de destino</h2>
+    <p class="tarjeta-nota mb-3">Por dominio final. Un dominio puede juntar páginas distintas: usa los patrones o las direcciones exactas para separarlas.</p>
+    {% if datos.dominios %}<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Webs de destino</caption>
+      <thead><tr><th scope="col">Web</th><th class="numero" scope="col">Análisis</th><th class="numero" scope="col">Peligroso o más</th><th class="numero" scope="col">Exactas</th><th scope="col">Última vez</th></tr></thead>
+      <tbody>{% for w in datos.dominios %}<tr><td class="mono min-w-48"><a href="{{ url_explorador }}?{{ w.enlace }}">{{ w.dominio }}</a>{% if w.origenes %} <span class="tenue">({{ w.origenes }} web{{ w.origenes|pluralize }} de origen)</span>{% endif %}</td><td class="numero">{{ w.cantidad }}</td><td class="numero">{{ w.riesgo }}</td><td class="numero">{{ w.exactas }}</td><td class="whitespace-nowrap text-[0.8125rem]">{{ w.ultima|date:"d/m H:i" }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="vacio">Sin enlaces en el período.</p>{% endif %}
+  </section>
+</div>
+
+<div class="rejilla-principal seccion">
+  <section class="tarjeta" aria-labelledby="t-evolucion">
+    <h2 id="t-evolucion" class="sr-only">Evolución de resultados</h2>
+    {% include "consola/parciales/grafico_apiladas.html" with g=g_apiladas titulo="Enlaces por día y resultado" nota="Pegados y derivados. Pulsa un tramo para ver esos enlaces." %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-ent">
+    <h2 id="t-ent" class="tarjeta-titulo">Entidades suplantadas en enlaces</h2>
+    <p class="tarjeta-nota mb-3">Consultas cuyo enlace imita a la marca.</p>
+    {% include "consola/parciales/barras.html" with filas=barras_entidades vacio="Ningún enlace imitó a una marca del catálogo." %}
+  </section>
+</div>
+{% endblock %}

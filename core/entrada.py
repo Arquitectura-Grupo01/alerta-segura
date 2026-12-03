@@ -15,6 +15,8 @@ from django.core.cache import cache
 from django.shortcuts import render
 from django.utils.crypto import salted_hmac
 
+from . import contadores
+
 
 class Politica(NamedTuple):
     nombre: str
@@ -28,6 +30,12 @@ REPORTES = Politica("reportes", 10, 60 * 60)
 # Envíos del formulario de ingreso a la consola. Complementa el bloqueo por cuenta de
 # core/bloqueo.py: frena a quien prueba muchas cuentas desde la misma IP.
 INGRESO = Politica("ingreso", 20, 15 * 60)
+# Guía del caso: cada paso del formulario es una solicitud. Quien cambia sus respuestas
+# varias veces no llega al tope; un script que recorre combinaciones sí.
+GUIA = Politica("guia", 40, 10 * 60)
+# Redacción del caso con el modelo: una por plan. La caché y el tope diario cuidan el gasto
+# total; esto evita que una sola IP lo agote.
+GUIA_IA = Politica("guia_ia", 10, 10 * 60)
 # Tope global de consultas a fuentes externas por hora, sin importar quién las pida: bots
 # repartidos en muchas IP no deben agotar las cuotas gratuitas de los proveedores.
 # Cada análisis nuevo consulta hasta 6 fuentes: alcanza para unos 100 análisis nuevos por
@@ -110,7 +118,13 @@ def limitar(politica: Politica):
         @wraps(vista)
         def envuelta(request, *args, **kwargs):
             clave = f"entrada:{politica.nombre}:{clave_de_ip(ip_del_cliente(request))}"
-            if _contar(clave, politica.ventana_segundos) > politica.maximo:
+            cuenta = _contar(clave, politica.ventana_segundos)
+            if cuenta > politica.maximo:
+                # Una vez por conexión y ventana, al pasar el máximo: un script que insiste
+                # no escribe en la base con cada solicitud rechazada. Solo el total del día
+                # por política, para medir el efecto del CGNAT.
+                if cuenta == politica.maximo + 1 and politica.nombre in contadores.POLITICAS:
+                    contadores.sumar("limite_429", politica.nombre)
                 respuesta = render(request, "429.html", status=429)
                 respuesta["Retry-After"] = str(politica.ventana_segundos)
                 respuesta["Cache-Control"] = "no-store"

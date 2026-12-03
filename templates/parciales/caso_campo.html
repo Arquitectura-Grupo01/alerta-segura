@@ -1,0 +1,11 @@
+{% comment %}Una pregunta cerrada: casillas, opciones o una lista, con su ayuda y su error.{% endcomment %}
+<fieldset class="caso-pregunta">
+  <legend>{{ campo.label }}</legend>
+  {% if campo.help_text %}<p class="caso-ayuda" id="ayuda-{{ campo.name }}">{{ campo.help_text }}</p>{% endif %}
+  {% for error in campo.errors %}<p class="caso-error" role="alert">{{ error }}</p>{% endfor %}
+  {% if campo.name == "afectada" %}
+  <label class="caso-lista"><span class="oculto">{{ campo.label }}</span>{{ campo }}</label>
+  {% else %}
+  {% for opcion in campo %}<label class="caso-opcion" for="{{ opcion.id_for_label }}">{{ opcion.tag }}<span>{{ opcion.choice_label }}</span></label>{% endfor %}
+  {% endif %}
+</fieldset>

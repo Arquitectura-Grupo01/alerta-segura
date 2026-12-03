@@ -1,7 +1,10 @@
+import time
+
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from analisis import caso
 from analisis import contenido as analisis_de_contenido
 from analisis.imagen import MAX_BYTES as MAX_BYTES_IMAGEN
 from analisis.imagen import VACIA, ImagenInvalida
@@ -17,6 +20,7 @@ from analisis.orquestador import (
     senales_de,
 )
 from catalogo.models import CanalOficial
+from core import contadores
 from core.entrada import ANALISIS, ip_del_cliente, limitar
 from core.sondeo import anotar_consulta
 from core.ubicacion import departamento_de
@@ -59,13 +63,17 @@ def analizar(request):
         return _volver_al_inicio(request, str(error), texto, estado=400)
     # Muchas direcciones de una misma web desde un mismo origen: la cola lo muestra.
     anotar_consulta(request, enlace.dominio, enlace.url)
+    inicio = time.monotonic()
     try:
         # La IP solo se usa aquí, en memoria, para estimar el departamento.
         analisis = analizar_enlace(enlace, departamento_de(ip_del_cliente(request)))
     except Ocupado:
+        contadores.sumar("analisis_ocupado")
         respuesta = _volver_al_inicio(request, OCUPADO, texto, estado=503)
         respuesta["Retry-After"] = str(ESPERA_SI_OCUPADO_SEGUNDOS)
         return respuesta
+    evento = "tiempo_enlace_cache" if analisis.desde_cache else "tiempo_enlace"
+    contadores.sumar(evento, contadores.tramo(time.monotonic() - inicio))
     return redirect("resultado", publico=analisis.publico)
 
 
@@ -84,10 +92,12 @@ def analizar_imagen(request):
         if archivo.size > MAX_BYTES_IMAGEN:
             raise ImagenInvalida("La imagen pesa más de 5 MB. Sube una captura de pantalla.")
         datos = archivo.read(MAX_BYTES_IMAGEN + 1)
+        inicio = time.monotonic()
         # La IP solo se usa aquí, en memoria, para estimar el departamento.
         analisis = analisis_de_contenido.analizar_imagen(
             datos, departamento_de(ip_del_cliente(request))
         )
+        contadores.sumar("tiempo_imagen", contadores.tramo(time.monotonic() - inicio))
     except ImagenInvalida as error:
         # Los mensajes de ImagenInvalida están escritos para la persona.
         return _volver_al_inicio(request, "", "", estado=400, error_imagen=str(error))
@@ -108,9 +118,11 @@ def analizar_texto(request):
             request, "", "", estado=400, error_texto=TEXTO_LARGO,
             texto=texto[:LARGO_MAXIMO_TEXTO],
         )
+    inicio = time.monotonic()
     analisis = analisis_de_contenido.analizar_mensaje(
         texto, departamento_de(ip_del_cliente(request))
     )
+    contadores.sumar("tiempo_texto", contadores.tramo(time.monotonic() - inicio))
     return redirect("resultado", publico=analisis.publico)
 
 
@@ -162,6 +174,7 @@ def resultado(request, publico):
         "fecha": analisis.fecha_analisis,
         "hace": hace_cuanto(segundos) if analisis.desde_cache else "",
         "mostrar_guia": _mostrar_guia(nivel),
+        "contexto_caso": _contexto_caso(analisis, nivel),
         "publico": analisis.publico,
         # Tras enviar un reporte, la página agradece en lugar de mostrar otra vez las opciones.
         "reporte": _reporte_recibido(request),
@@ -208,6 +221,7 @@ def _resultado_de_contenido(request, analisis: Analisis):
         "modelo": analisis.contenido.get("modelo") or {},
         "fecha": analisis.fecha_analisis,
         "mostrar_guia": _mostrar_guia(nivel),
+        "contexto_caso": _contexto_caso(analisis, nivel),
         "publico": analisis.publico,
         "reporte": _reporte_recibido(request),
     }
@@ -233,6 +247,11 @@ def _mostrar_guia(nivel: Nivel | None) -> bool:
     return nivel is not None and nivel >= Nivel.TEN_CUIDADO
 
 
+def _contexto_caso(analisis: Analisis, nivel: Nivel | None) -> str:
+    """El contexto firmado para la guía del caso: la entidad y códigos, sin datos."""
+    return caso.firmar(caso.contexto_de(analisis)) if _mostrar_guia(nivel) else ""
+
+
 def _reporte_recibido(request) -> str:
     reporte = request.GET.get("reporte", "")
     return reporte if reporte in REPORTES_RECIBIDOS else ""
@@ -243,9 +262,10 @@ def _marca(nombre: str) -> Marca | None:
     un canal que el catálogo corrige se ve corregido también en resultados anteriores."""
     if not nombre:
         return None
-    canales = CanalOficial.objects.filter(
-        marca__nombre=nombre, marca__activa=True, activo=True
-    ).exclude(tipo=CanalOficial.Tipo.REPORTE)
+    # Solo los aprobados y vigentes: uno vencido deja de mostrarse como oficial.
+    canales = CanalOficial.objects.vigentes().filter(marca__nombre=nombre).exclude(
+        tipo=CanalOficial.Tipo.REPORTE
+    )
     return Marca(
         nombre, tuple((canal.get_tipo_display(), canal.valor) for canal in canales)
     )

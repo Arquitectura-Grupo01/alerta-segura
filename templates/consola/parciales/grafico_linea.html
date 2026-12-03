@@ -1,0 +1,22 @@
+{% load consola %}
+<figure class="grafico" data-grafico>
+  <figcaption>
+    <h3 class="tarjeta-titulo">{{ titulo }}</h3>
+    {% if nota %}<p class="tarjeta-nota">{{ nota }}</p>{% endif %}
+  </figcaption>
+  <div class="grafico-area">
+    <div class="grafico-eje" aria-hidden="true"><span>{{ g.tope|miles }}</span>{% if g.mitad %}<span>{{ g.mitad|floatformat:"-1" }}</span>{% endif %}<span>0</span></div>
+    <div class="grafico-lienzo">
+      <svg viewBox="0 0 {{ g.ancho }} {{ g.alto }}" preserveAspectRatio="none" role="img" aria-label="{{ titulo }}. Los números están en la tabla de datos.">
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="0" y2="0"/>
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.y_mitad }}" y2="{{ g.y_mitad }}"/>
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.alto }}" y2="{{ g.alto }}"/>
+        {% if g.anterior %}<path class="serie-anterior" d="{{ g.anterior }}"/>{% endif %}
+        <path class="serie-actual" d="{{ g.actual }}"/>
+        {% for zona in g.zonas %}{% if zona.enlace %}<a href="{{ url_explorador }}?{{ zona.enlace }}" tabindex="-1" data-globo="{{ zona.texto }}"><title>{{ zona.texto }}</title><rect class="zona" x="{{ zona.x }}" y="0" width="{{ g.paso }}" height="{{ g.alto }}"/></a>{% else %}<rect class="zona" x="{{ zona.x }}" y="0" width="{{ g.paso }}" height="{{ g.alto }}" data-globo="{{ zona.texto }}"><title>{{ zona.texto }}</title></rect>{% endif %}{% endfor %}
+      </svg>
+    </div>
+    <div class="grafico-x" aria-hidden="true">{% for etiqueta in g.etiquetas %}<span>{{ etiqueta }}</span>{% endfor %}</div>
+  </div>
+  <div class="grafico-leyenda"><span><i class="muestra-linea"></i>Período elegido</span>{% if g.anterior %}<span><i class="muestra-punteada"></i>Período anterior, mismo día de la serie</span>{% endif %}<span class="tenue">Unidad: {{ g.unidad }} por día</span></div>
+</figure>

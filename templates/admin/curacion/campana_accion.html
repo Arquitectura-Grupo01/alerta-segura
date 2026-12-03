@@ -1,24 +1,12 @@
-{% extends "admin/base_site.html" %}
+{% extends "consola/marco.html" %}
 {% comment %}
 Fusionar o separar una campaña (curacion/admin.py). Ambas acciones piden justificación
 y quedan en la auditoría.
 {% endcomment %}
-
-{% block breadcrumbs %}
-<div class="breadcrumbs">
-<a href="{% url 'admin:index' %}">Inicio</a>
-&rsaquo; <a href="{% url 'admin:curacion_campana_changelist' %}">Campañas</a>
-&rsaquo; {{ campana }}
-</div>
-{% endblock %}
-
-{% block content %}
-<div id="content-main">
-<p>{{ campana.volumen }} envíos, de {{ campana.primera_observacion|date:"Y-m-d" }} a {{ campana.ultima_observacion|date:"Y-m-d" }}. Marca: {{ campana.marca|default:"sin marca" }}.</p>
-{{ formulario.non_field_errors }}
-<form method="post">{% csrf_token %}
-  {% for campo in formulario %}<div class="form-row">{{ campo.errors }}{{ campo.label_tag }} {{ campo }}{% if campo.help_text %}<div class="help">{{ campo.help_text }}</div>{% endif %}</div>{% endfor %}
-  <div class="submit-row"><input type="submit" value="Confirmar"></div>
-</form>
-</div>
+{% block titulo %}{{ title }}{% endblock %}
+{% block migas %}<a href="{% url 'admin:index' %}">Consola</a><span aria-hidden="true">/</span><a href="{% url 'admin:curacion_campana_changelist' %}">Campañas</a><span aria-hidden="true">/</span><span>{{ campana }}</span>{% endblock %}
+{% block encabezado %}<h1>{{ title }}</h1><p>{{ campana.volumen }} envíos, del {{ campana.primera_observacion|date:"d/m/Y" }} al {{ campana.ultima_observacion|date:"d/m/Y" }}. Entidad: {{ campana.marca|default:"sin marca" }}.</p>{% endblock %}
+{% block acciones %}<a class="boton" href="{% url 'admin:consola_explorador' %}?campana={{ campana.pk }}&amp;origen=todos&amp;rango=365">Ver sus análisis</a>{% endblock %}
+{% block contenido %}
+<section class="tarjeta max-w-2xl"><form class="formulario-consola" method="post">{% csrf_token %}{% include "consola/parciales/formulario.html" with formulario=formulario %}<button class="boton boton-principal mt-2" type="submit">Confirmar</button></form></section>
 {% endblock %}

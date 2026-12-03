@@ -39,20 +39,6 @@ class ReputacionAdmin(admin.ModelAdmin):
         return False
 
 
-def _acceso_reputacion(request):
-    if not request.user.has_perm("motor.view_reputacion"):
-        return None
-    return {
-        "titulo": "Reputación propia",
-        "cifra": Reputacion.objects.filter(confirmado_por_analista=True).count(),
-        "descripcion": "Webs y direcciones con fraude confirmado por un analista.",
-        "url": reverse("admin:motor_reputacion_changelist") + "?confirmado_por_analista__exact=1",
-    }
-
-
-admin.site.agregar_acceso(_acceso_reputacion, orden=60)
-
-
 @admin.register(VersionReglas)
 class VersionReglasAdmin(admin.ModelAdmin):
     """Versiones de reglas del motor (tarea 46). Solo para el rol administrador.
@@ -219,17 +205,3 @@ def _mostrar_error(formulario, error):
     mensajes = getattr(error, "messages", None) or [str(error) or "No se pudo guardar."]
     for mensaje in mensajes:
         formulario.add_error(None, mensaje)
-
-
-def _acceso_reglas(request):
-    if not request.user.has_perm("motor.view_versionreglas"):
-        return None
-    return {
-        "titulo": "Reglas del motor",
-        "cifra": VersionReglas.objects.filter(aplicada_en__isnull=True).count(),
-        "descripcion": "Versiones candidatas sin aplicar. Crea, simula y aplica pesos nuevos.",
-        "url": reverse("admin:motor_versionreglas_changelist"),
-    }
-
-
-admin.site.agregar_acceso(_acceso_reglas, orden=55)

@@ -1,0 +1,11 @@
+{% extends "consola/marco.html" %}
+{% block contenido %}
+<p class="aviso">Estas pantallas son el admin de Django dentro del marco de la consola. Sirven para los formularios que todavía no tienen pantalla propia: alta y edición de marcas, solicitudes y aprobaciones con TOTP, cuentas internas y versiones de reglas. No dan más acceso: piden la misma sesión con segundo factor y cada modelo revisa el permiso del rol.</p>
+<div class="rejilla-2">
+{% for app in app_list %}
+<section class="tarjeta" aria-labelledby="app-{{ app.app_label }}"><h2 id="app-{{ app.app_label }}" class="tarjeta-titulo mb-3">{{ app.name }}</h2>
+  <ul class="space-y-1.5 text-[0.875rem]">{% for modelo in app.models %}<li class="flex justify-between gap-3">{% if modelo.admin_url %}<a href="{{ modelo.admin_url }}">{{ modelo.name }}</a>{% else %}{{ modelo.name }}{% endif %}{% if modelo.add_url %}<a class="tenue" href="{{ modelo.add_url }}">Agregar</a>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% empty %}<p class="vacio">Tu cuenta no tiene modelos que administrar.</p>{% endfor %}
+</div>
+{% endblock %}

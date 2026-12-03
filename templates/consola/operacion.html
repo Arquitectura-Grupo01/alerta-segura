@@ -1,0 +1,41 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+<section aria-labelledby="t-vivo">
+  <div class="seccion-cabeza"><div><h2 id="t-vivo" class="seccion-titulo">Fuentes externas ahora</h2><p>Estado actual leído de la caché: no se consulta a ningún proveedor para mostrar esto. Presupuesto global de la hora: {{ datos.presupuesto.usado }} de {{ datos.presupuesto.total }} consultas.</p></div></div>
+  <div class="tabla-caja"><table class="tabla"><caption>Estado de las fuentes</caption>
+    <thead><tr><th scope="col">Fuente</th><th scope="col">Estado</th><th class="numero" scope="col">Cuota usada hoy</th><th class="numero" scope="col">Fallos seguidos</th></tr></thead>
+    <tbody>{% for f in datos.en_vivo %}<tr><td>{{ f.titulo }}</td><td>{% if f.problema %}<span class="{% if f.disponible %}text-cuidado{% else %}tenue{% endif %}">{{ f.problema }}</span>{% else %}Disponible{% endif %}</td><td class="numero">{% if f.cuota_diaria %}{{ f.cuota_usada|default:0 }} de {{ f.cuota_diaria }} ({{ f.porcentaje_cuota|pct }}){% else %}<span class="tenue">sin tope fijo</span>{% endif %}</td><td class="numero">{{ f.fallos }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="seccion" aria-labelledby="t-hist">
+  <div class="seccion-cabeza"><div><h2 id="t-hist">Respuestas de las fuentes en el período</h2><p>De los enlaces calculados (sin caché): {{ datos.consultas_externas|miles }} consulta{{ datos.consultas_externas|pluralize }} a proveedores. «Sin cupo» no se llegó a consultar.</p></div></div>
+  {% if datos.fuentes %}<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Estados por fuente</caption>
+    <thead><tr><th scope="col">Fuente</th>{% for e in datos.fuentes.0.estados %}<th class="numero" scope="col">{{ e.texto }}</th>{% endfor %}<th class="numero" scope="col">No respondió</th></tr></thead>
+    <tbody>{% for f in datos.fuentes %}<tr><td>{{ f.titulo }}</td>{% for e in f.estados %}<td class="numero">{{ e.cantidad }}</td>{% endfor %}<td class="numero"><a href="{{ url_explorador }}?{{ f.enlace_fallos }}">{{ f.porcentaje_fallo|pct }}</a></td></tr>{% endfor %}</tbody></table></div>
+  {% include "consola/parciales/definicion.html" with metrica=metricas.fuentes %}
+  {% else %}<p class="vacio">Ningún enlace calculado en el período, o ninguna fuente tiene clave.</p>{% endif %}
+</section>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-cache"><h2 id="t-cache" class="tarjeta-titulo">Caché de resultados</h2><p class="tarjeta-nota mb-3">{{ datos.enlaces.cache|miles }} de {{ datos.enlaces.total|miles }} enlaces ({{ datos.porcentaje_cache|pct }}) se respondieron sin volver a consultar fuentes.</p>
+    <details class="datos-tabla"><summary>Ver por día</summary><div class="tabla-caja mt-2 max-h-72 overflow-y-auto"><table class="tabla tabla-compacta"><caption>Caché por día</caption><thead><tr><th scope="col">Día</th><th class="numero" scope="col">Enlaces</th><th class="numero" scope="col">Desde la caché</th></tr></thead><tbody>{% for d in datos.dias_cache %}<tr><td>{{ d.dia|date:"D j M" }}</td><td class="numero">{{ d.total }}</td><td class="numero">{{ d.porcentaje|pct }}</td></tr>{% endfor %}</tbody></table></div></details>
+  </section>
+  <section class="tarjeta" aria-labelledby="t-mod"><h2 id="t-mod" class="tarjeta-titulo">Modelo local</h2>
+    <p class="tarjeta-nota mb-3">{% if datos.modelo_configurado %}Configurado en este servidor{% if datos.modelo_despierto %} y respondió hace poco{% endif %}.{% else %}No configurado en este servidor: las imágenes se analizan por su QR y sus enlaces.{% endif %} {% if datos.modelo.pedidos %}{{ datos.modelo.pedidos }} pedidos en el período, {{ datos.modelo.segundos_total|floatformat:0 }} s de inferencia medidos{% if datos.modelo.mediana %}, mediana {{ datos.modelo.mediana|floatformat:1 }} s y percentil 95 {{ datos.modelo.p95|floatformat:1 }} s{% endif %}.{% endif %}</p>
+    {% include "consola/parciales/ranking.html" with filas=datos.modelo.estados titulo="Estado de las lecturas" columna="Estado" vacio="Sin pedidos al modelo en el período." %}
+    <p class="tarjeta-nota mt-3">Guía: modelo {{ datos.guia.encendida|yesno:"encendido,apagado" }}, {{ datos.guia.usado_hoy }} de {{ datos.guia.tope_diario }} consultas usadas hoy. El costo de GPU no se estima aquí: los segundos medidos son tiempo de respuesta, no facturación del proveedor.</p>
+  </section>
+</div>
+<section class="seccion" aria-labelledby="t-tiempos">
+  <div class="seccion-cabeza"><div><h2 id="t-tiempos">Tiempo de servidor de cada análisis</h2><p>Por tramos, sin la red de la persona. La meta es 8 s para un enlace y 15 s para una captura en el percentil 95.</p></div></div>
+  {% include "consola/parciales/cobertura.html" with cobertura=datos.cobertura_tiempos %}
+  <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Tiempos por tipo</caption>
+    <thead><tr><th scope="col">Tipo</th>{% for t in datos.tiempos.0.tramos %}<th class="numero" scope="col">{{ t.tramo }}</th>{% endfor %}<th class="numero" scope="col">Total</th></tr></thead>
+    <tbody>{% for fila in datos.tiempos %}<tr><td>{{ fila.texto }}</td>{% for t in fila.tramos %}<td class="numero">{{ t.cantidad }}</td>{% endfor %}<td class="numero">{{ fila.total }}</td></tr>{% endfor %}</tbody></table></div>
+  {% include "consola/parciales/definicion.html" with metrica=metricas.tiempos %}
+</section>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-limites"><h2 id="t-limites" class="tarjeta-titulo">Respuestas 429 del límite por IP</h2><p class="tarjeta-nota mb-3">{{ datos.total_429 }} en el período. {{ datos.ocupado }} análisis no se pudieron hacer porque el proceso estaba ocupado (503).</p>{% include "consola/parciales/ranking.html" with filas=datos.limites titulo="429 por política" columna="Política" vacio="Ningún 429 en el período." %}{% include "consola/parciales/definicion.html" with metrica=metricas.limite_429 %}</section>
+  <section class="tarjeta" aria-labelledby="t-aud"><h2 id="t-aud" class="tarjeta-titulo">Eventos operativos de la auditoría</h2><dl class="ficha mt-3"><dt>Fallos de una fuente</dt><dd>{{ datos.auditoria.fallo_fuente }}</dd><dt>Destinos bloqueados</dt><dd>{{ datos.auditoria.destino_bloqueado }} <span class="tenue">(redes privadas o metadatos de nube)</span></dd><dt>Alertas de seguridad</dt><dd>{{ datos.auditoria.alerta_seguridad }}</dd></dl>{% if es_administrador %}<p class="mt-3"><a href="{% url 'admin:consola_auditoria' %}?desde={{ filtros.desde|date:'Y-m-d' }}&amp;hasta={{ filtros.hasta|date:'Y-m-d' }}">Ver la auditoría del período</a></p>{% endif %}</section>
+</div>
+{% endblock %}

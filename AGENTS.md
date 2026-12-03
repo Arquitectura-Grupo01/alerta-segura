@@ -4,7 +4,7 @@ Reglas para cualquier agente que programe en este repo. Si una regla choca con l
 
 **El repo es público.** No escribas en él datos personales reales, valores de variables de entorno, URLs de los ambientes desplegados ni la ruta real del admin. En tests y ejemplos usa datos ficticios.
 
-Alerta Segura analiza enlaces, capturas, códigos QR y textos que recibió un ciudadano, y devuelve un nivel de riesgo, los motivos en lenguaje cotidiano y una acción. Es un monolito modular en Django 5.2 con PostgreSQL, Celery y Redis. Hoy tienen código `core`, `analisis`, `motor`, `inteligencia`, `catalogo` y `curacion`.
+Alerta Segura analiza enlaces, capturas, códigos QR y textos que recibió un ciudadano, y devuelve un nivel de riesgo, los motivos en lenguaje cotidiano y una acción. Es un monolito modular en Django 5.2 con PostgreSQL, Celery y Redis. Hoy tienen código `core`, `analisis`, `motor`, `inteligencia`, `catalogo`, `curacion` y `consola`.
 
 `docs/requisitos.md` dice qué hace la plataforma, con todos sus valores; `docs/seguridad.md`, sus riesgos y pruebas obligatorias; `docs/plan.md`, las tareas numeradas; y `docs/decisiones.md`, lo que decidió el equipo, que manda sobre lo demás. Cuando te pidan una tarea por su número, léela completa en el plan junto con las secciones de requisitos y seguridad que toca. Si es una propuesta nueva o algo que requiere acuerdo del equipo y no figura en `docs/decisiones.md`, pregunta antes de programarlo.
 
@@ -34,7 +34,7 @@ docker build -t alerta-segura:ci .
 - Todo cambio de comportamiento trae al menos un test nuevo o modificado en `tests/`. pytest solo recolecta esa carpeta.
 - Los tests que usan la base de datos llevan `@pytest.mark.django_db`. Un marcador nuevo se registra en `pyproject.toml`, porque corre con `--strict-markers`.
 - Todo modelo nuevo o modificado incluye su migración en el mismo commit.
-- La primera vez que una app recibe modelos, vistas o tareas, se agrega a `INSTALLED_APPS` en `config/settings/base.py`. Hoy están `core`, `analisis`, `catalogo`, `curacion` y `motor`, y `makemigrations --check` no ve las apps sin registrar.
+- La primera vez que una app recibe modelos, vistas o tareas, se agrega a `INSTALLED_APPS` en `config/settings/base.py`. Hoy están `core`, `analisis`, `catalogo`, `curacion`, `motor` y `consola`, y `makemigrations --check` no ve las apps sin registrar.
 - Se cumple la condición «Terminada cuando» de la tarea en `docs/plan.md`. Los controles que el CI todavía no tiene (accesibilidad, datos personales en claro, prompt injection) llegan con su tarea.
 
 ## Apps
@@ -47,19 +47,21 @@ docker build -t alerta-segura:ci .
 | `motor` | motor de riesgo, motor de explicación, base de reputación propia; es la única app que guarda resultados en la caché | vistas, llamadas de red |
 | `catalogo` | marcas, dominios oficiales y variantes de suplantación, con versión y auditoría | lógica de puntaje |
 | `curacion` | cola de reportes, campañas, invalidación de resultados en la caché | cambiar un veredicto a partir de un reporte ciudadano |
+| `consola` | pantallas propias de la consola interna: cifras, explorador, detalle, exportaciones y su diccionario de métricas ([docs/consola.md](docs/consola.md)) | modelos, cálculos del motor, llamadas de red |
 
 Django no impone la separación entre apps, así que la sostienen estos imports permitidos. Ninguno va en sentido contrario, para que no haya ciclos:
 - `core` no importa de ninguna otra app.
 - `catalogo` e `inteligencia` importan solo de `core`.
 - `motor` importa de `core` y `catalogo`.
 - `analisis` importa de `core`, `catalogo`, `inteligencia` y `motor`.
-- `curacion` puede importar de todas; ninguna importa de `curacion`.
+- `curacion` puede importar de todas menos de `consola`; ninguna importa de `curacion` salvo `consola`.
+- `consola` puede importar de todas; ninguna importa de `consola`.
 
 ## Orden de trabajo
 
 - El orden es el de `docs/plan.md`: base compartida, enlaces, interfaz y consola en v1; capturas y QR en v2; texto, reglas y campañas en v3.
 - Consulta de números telefónicos: el equipo todavía no decide cómo será. No crees modelos, rutas ni código para ella.
-- Registro estadístico y panel de estadísticas: van al final. Mientras tanto, cada análisis guarda fecha, tipo de entrada, veredicto, puntaje y dominio en campos separados, para poder registrarlo después de forma anónima.
+- Registro estadístico y panel de estadísticas: ya están en la consola. Una cifra nueva entra a `consola/diccionario.py` y a `docs/consola-metricas.md`, con su test. Una consulta es una fila de `Analisis` sin `origen`: los enlaces derivados nunca se suman a las consultas.
 
 ## Nombres e idioma
 
@@ -89,7 +91,8 @@ Datos del ciudadano:
 - Las capturas no se guardan: nada de `ImageField` ni `FileField` para ellas. El archivo temporal se borra al terminar, también si el análisis falla.
 - Uploads: solo JPG, PNG o WEBP de 5 MB como máximo, con el tipo validado por la firma del archivo y no por la extensión.
 - No guardes direcciones IP. El rate limit guarda solo un HMAC de la IP, con vigencia de una hora.
-- La URL completa se guarda solo con veredicto Peligroso o Peligro alto; si no, solo el dominio. Una URL puede llevar tokens personales.
+- `Analisis.url` guarda la dirección solo con veredicto Peligroso o Peligro alto, en su forma mínima (`core.enmascarado.url_para_guardar`) y con la huella SHA-256 de la completa. Una URL puede llevar tokens personales.
+- La dirección completa de cada enlace, recibida y final, va a `analisis.Direccion` con cualquier nivel (decisión del 2026-12-03). Solo se muestra o exporta con el permiso `analisis.ver_direccion_completa`, nunca como enlace pulsable, nunca en la caché de resultados ni en los logs. Tablas, gráficos y exportaciones normales usan la forma mínima.
 - El ciudadano no tiene registro, login ni más cookies que la de CSRF.
 
 Motor, caché y fuentes externas. Cada regla de esta lista tiene su propio test:
@@ -108,16 +111,17 @@ Consola interna:
 - Toda vista exige un rol (analista o administrador) y está denegada por defecto. Cada ruta interna nueva tiene un test que la llama sin sesión y espera 302 o 403.
 - Login con TOTP, bloqueo de 15 minutos tras 5 intentos fallidos y sesión que expira a los 30 minutos sin actividad.
 - La auditoría es de solo agregar: ninguna vista edita ni borra eventos.
+- Abrir una pantalla de la consola no llama a fuentes externas, al modelo ni a servicios pagos. Toda exportación deja un evento `exportacion`.
 
 ## Interfaz
 
-- Templates de Django con Tailwind CSS compilado y purgado. Sin React, Next.js ni otra SPA. El JavaScript es mínimo, propio y va en archivos estáticos: nada de `<script>` en línea, `<style>` en línea ni atributos `on*` o `style`, porque la CSP de `config/settings/base.py` los bloquea.
+- Templates de Django con Tailwind CSS compilado y purgado. La consola compila el suyo con `sh scripts/construir_consola.sh` y sube `static/consola/consola.css`: si cambias una clase en `templates/consola/`, `templates/admin/` o `static/consola/js/`, recompila o falla `test_el_css_compilado_esta_al_dia`. Sin React, Next.js ni otra SPA. El JavaScript es mínimo, propio y va en archivos estáticos: nada de `<script>` en línea, `<style>` en línea ni atributos `on*` o `style`, porque la CSP de `config/settings/base.py` los bloquea.
 - El JavaScript no lee cookies: la de CSRF es HttpOnly. Un POST desde JS toma el token del formulario.
 - Pensada primero para el celular. La primera carga pesa 200 KB o menos comprimida.
 - Cuatro niveles con estos textos exactos, siempre con color, ícono y palabra a la vez. Nunca "100 % seguro"; en el nivel más bajo se aclara que la plataforma orienta y no garantiza.
 - Colores: Seguro `#467A5E`, Ten cuidado `#8F6824`, Peligroso `#B4533F`, Peligro alto `#8E2F2A`, texto `#162A38`, fondo `#F7F7F5` y tarjetas blancas. Cada color tiene contraste de 4,5:1 o más sobre ambos fondos (WCAG AA); uno nuevo o modificado también debe tenerlo.
 - La pantalla de resultado sigue este orden: nivel, de 3 a 5 motivos, "Qué hacer" con al menos una acción y el enlace "Ver detalle técnico", colapsado por defecto. Se envía con `Cache-Control: no-store`.
-- Desde Ten cuidado se muestra la guía para quien ya hizo clic, entregó datos o pagó. Esa guía no pide ningún dato.
+- Desde Ten cuidado se muestra la guía para quien ya hizo clic, entregó datos o pagó. Solo hace preguntas cerradas, no pide datos personales y no guarda las respuestas (`analisis/caso.py`).
 - El destino de un QR se muestra como texto no clicable.
 - Textos sin jerga: "página falsa" en lugar de "phishing", "web creada hace 3 días" en lugar de "dominio reciente".
 - Áreas táctiles de 48 × 48 px como mínimo y navegación por teclado con foco visible.

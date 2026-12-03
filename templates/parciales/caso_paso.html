@@ -1,0 +1,9 @@
+<li class="guia-accion" data-accion="{{ item.paso.accion.id }}"{% if not item.paso.obligatorio %} data-opcional{% endif %}>
+  <h3 class="guia-accion-titulo">{{ item.paso.titulo }}</h3>
+  <p class="guia-por-que">{{ item.paso.accion.por_que }}</p>
+  {% if item.paso.nota %}<p class="guia-por-que">{{ item.paso.nota }}</p>{% endif %}
+  {% include "parciales/caso_contacto.html" with contacto=item.paso.contacto %}
+  {% for nombre, lista in item.pasos %}<div>{% if nombre %}<p class="guia-sistema">{{ nombre }}</p>{% endif %}<ol class="guia-pasos">{% for linea in lista %}<li>{{ linea }}</li>{% endfor %}</ol></div>{% endfor %}
+  {% if item.paso.accion.enlaces %}<ul class="guia-enlaces">{% for enlace in item.paso.accion.enlaces %}<li><a href="{{ enlace.url }}" rel="noopener noreferrer">{{ enlace.texto }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if item.paso.accion.cuidado %}<p class="guia-cuidado"><b>Cuidado.</b> {{ item.paso.accion.cuidado }}</p>{% endif %}
+</li>

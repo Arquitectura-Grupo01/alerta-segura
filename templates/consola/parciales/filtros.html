@@ -1,0 +1,64 @@
+{% load consola %}
+{% comment %}
+Filtros de una página. `campos` dice cuáles se muestran; los demás filtros activos viajan
+ocultos para no perderse al cambiar uno. El período rápido conserva el resto de los filtros.
+{% endcomment %}
+<form class="filtros no-imprimir" method="get" action="" data-ocupado="Aplicando…" aria-label="Filtros">
+  {% if formulario.errors %}
+  <div class="aviso aviso-error" role="alert"><strong>Revisa los filtros.</strong>
+    {% for campo, errores in formulario.errors.items %}{% for error in errores %} {{ error }}{% endfor %}{% endfor %}
+    Se usaron los valores por defecto en lo que no se pudo leer.
+  </div>
+  {% endif %}
+  <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <span class="text-[0.8125rem] text-secundario">Período</span>
+    <div class="rangos">
+      {% for valor, texto in rangos %}<a class="rango" href="?{{ valor.1 }}"{% if valor.0 == rango_actual %} aria-current="true"{% endif %}>{{ texto }}</a>{% endfor %}
+    </div>
+  </div>
+  <div class="filtros-rejilla">
+    <div class="campo"><label for="f-desde">Desde</label><input class="entrada" id="f-desde" type="date" name="desde" value="{{ filtros.desde|date:'Y-m-d' }}"></div>
+    <div class="campo"><label for="f-hasta">Hasta</label><input class="entrada" id="f-hasta" type="date" name="hasta" value="{{ filtros.hasta|date:'Y-m-d' }}"></div>
+    {% if "tipo" in campos %}
+    <div class="campo"><label for="f-tipo">Tipo de entrada</label><select class="entrada" id="f-tipo" name="tipo">{% for valor, texto in formulario.fields.tipo.choices %}<option value="{{ valor }}"{% if valor == filtros.tipo %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if "origen" in campos %}
+    <div class="campo"><label for="f-origen">Filas</label><select class="entrada" id="f-origen" name="origen">{% for valor, texto in formulario.fields.origen.choices %}<option value="{{ valor }}"{% if valor == filtros.origen %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if "nivel" in campos %}
+    <div class="campo"><label for="f-nivel">Resultado</label><select class="entrada" id="f-nivel" name="nivel">{% for valor, texto in formulario.fields.nivel.choices %}<option value="{{ valor }}"{% if valor == filtros.nivel %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if "estado" in campos %}
+    <div class="campo"><label for="f-estado">Estado del análisis</label><select class="entrada" id="f-estado" name="estado">{% for valor, texto in formulario.fields.estado.choices %}<option value="{{ valor }}"{% if valor == filtros.estado %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+    {% endif %}
+    {% if "q" in campos %}
+    <div class="campo col-span-2"><label for="f-q">Buscar</label><input class="entrada" id="f-q" type="search" name="q" value="{{ filtros.q }}" maxlength="120" placeholder="Dominio, entidad{% if puede_ver_direcciones %}, dirección{% endif %} o n.°"></div>
+    {% endif %}
+  </div>
+  {% if mas_campos %}
+  <details class="filtros-mas"{% if filtros_avanzados_activos %} open{% endif %}>
+    <summary>Más filtros</summary>
+    <div class="filtros-rejilla mt-2">
+      {% if "marca" in mas_campos %}<div class="campo"><label for="f-marca">Entidad suplantada</label><input class="entrada" id="f-marca" name="marca" value="{{ filtros.marca }}" list="marcas-conocidas" maxlength="120">{% if marcas_conocidas %}<datalist id="marcas-conocidas">{% for marca in marcas_conocidas %}<option value="{{ marca }}">{% endfor %}</datalist>{% endif %}</div>{% endif %}
+      {% if "dominio" in mas_campos %}<div class="campo"><label for="f-dominio">Dominio contiene</label><input class="entrada" id="f-dominio" name="dominio" value="{{ filtros.dominio }}" maxlength="120"></div>{% endif %}
+      {% if "web" in mas_campos %}<div class="campo"><label for="f-web">Web exacta</label><input class="entrada" id="f-web" name="web" value="{{ filtros.web }}" maxlength="255"></div>{% endif %}
+      {% if "modalidad" in mas_campos %}<div class="campo"><label for="f-modalidad">Modalidad</label><select class="entrada" id="f-modalidad" name="modalidad">{% for valor, texto in formulario.fields.modalidad.choices %}<option value="{{ valor }}"{% if valor == filtros.modalidad %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+      {% if "departamento" in mas_campos %}<div class="campo"><label for="f-departamento">Departamento</label><select class="entrada" id="f-departamento" name="departamento">{% for valor, texto in formulario.fields.departamento.choices %}<option value="{{ valor }}"{% if valor == filtros.departamento %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+      {% if "cache" in mas_campos %}<div class="campo"><label for="f-cache">Desde la caché</label><select class="entrada" id="f-cache" name="cache">{% for valor, texto in formulario.fields.cache.choices %}<option value="{{ valor }}"{% if valor == filtros.cache %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+      {% if "con_qr" in mas_campos %}<div class="campo"><label for="f-qr">Trae un QR</label><select class="entrada" id="f-qr" name="con_qr">{% for valor, texto in formulario.fields.con_qr.choices %}<option value="{{ valor }}"{% if valor == filtros.con_qr %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+      {% if "senal" in mas_campos %}<div class="campo col-span-2"><label for="f-senal">Señal o regla</label><select class="entrada" id="f-senal" name="senal">{% for valor, texto in formulario.fields.senal.choices %}<option value="{{ valor }}"{% if valor == filtros.senal %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+      {% if "fuente" in mas_campos %}
+      <div class="campo"><label for="f-fuente">Fuente externa</label><select class="entrada" id="f-fuente" name="fuente"><option value="">Todas</option>{% for titulo in fuentes_conocidas %}<option value="{{ titulo }}"{% if titulo == filtros.fuente %} selected{% endif %}>{{ titulo }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="f-fuente-estado">Respuesta de la fuente</label><select class="entrada" id="f-fuente-estado" name="fuente_estado">{% for valor, texto in formulario.fields.fuente_estado.choices %}<option value="{{ valor }}"{% if valor == filtros.fuente_estado %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>
+      {% endif %}
+      {% if "reportes" in mas_campos %}<div class="campo"><label for="f-reportes">Reportes</label><select class="entrada" id="f-reportes" name="reportes">{% for valor, texto in formulario.fields.reportes.choices %}<option value="{{ valor }}"{% if valor == filtros.reportes %} selected{% endif %}>{{ texto }}</option>{% endfor %}</select></div>{% endif %}
+    </div>
+  </details>
+  {% endif %}
+  {% for nombre, valor in ocultos %}<input type="hidden" name="{{ nombre }}" value="{{ valor }}">{% endfor %}
+  <div class="filtros-pie">
+    <button class="boton boton-principal" type="submit">Aplicar filtros</button>
+    <a class="boton" href="?">Quitar filtros</a>
+    {% if filtros.activos %}<p class="filtros-activos">Filtrando por {% for nombre, valor in filtros.activos %}{{ nombre|lower }}: <strong class="font-medium">{{ valor }}</strong>{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  </div>
+</form>

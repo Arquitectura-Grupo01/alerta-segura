@@ -1,0 +1,22 @@
+{% load consola %}
+<figure class="grafico" data-grafico>
+  <figcaption>
+    <h3 class="tarjeta-titulo">{{ titulo }}</h3>
+    {% if nota %}<p class="tarjeta-nota">{{ nota }}</p>{% endif %}
+  </figcaption>
+  <div class="grafico-area">
+    <div class="grafico-eje" aria-hidden="true"><span>{{ g.tope|miles }}</span>{% if g.mitad %}<span>{{ g.mitad|floatformat:"-1" }}</span>{% endif %}<span>0</span></div>
+    <div class="grafico-lienzo">
+      <svg viewBox="0 0 {{ g.ancho }} {{ g.alto }}" preserveAspectRatio="none" role="img" aria-label="{{ titulo }}. Los números están en la tabla de datos.">
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="0" y2="0"/>
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.y_mitad }}" y2="{{ g.y_mitad }}"/>
+        <line class="guia-eje" x1="0" x2="{{ g.ancho }}" y1="{{ g.alto }}" y2="{{ g.alto }}"/>
+        {% for barra in g.barras %}{% for tramo in barra.tramos %}<a href="{{ url_explorador }}?{{ tramo.enlace }}" tabindex="-1" data-globo="{{ tramo.texto }}"><title>{{ tramo.texto }}</title><rect class="tramo tramo-{{ tramo.clase }}" x="{{ barra.x }}" y="{{ tramo.y }}" width="{{ g.ancho_barra }}" height="{{ tramo.alto }}"/></a>{% endfor %}{% endfor %}
+      </svg>
+    </div>
+    <div class="grafico-x" aria-hidden="true">{% for etiqueta in g.etiquetas %}<span>{{ etiqueta }}</span>{% endfor %}</div>
+  </div>
+  <div class="grafico-leyenda">
+    <span><i class="muestra fondo-seguro"></i>Seguro</span><span><i class="muestra fondo-cuidado"></i>Ten cuidado</span><span><i class="muestra fondo-peligroso"></i>Peligroso</span><span><i class="muestra fondo-alto"></i>Peligro alto</span><span><i class="muestra fondo-sin"></i>Sin nivel</span><span class="tenue">Unidad: {{ g.unidad }} por día. Pulsa una barra para ver sus registros.</span>
+  </div>
+</figure>

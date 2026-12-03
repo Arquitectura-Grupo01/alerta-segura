@@ -22,6 +22,7 @@ Lo que recibe el ciudadano:
 - El modelo local dice qué muestra una imagen. Una foto o un meme sin hallazgos, sin QR y sin enlaces no se analiza; un mensaje cotidiano tampoco recibe nivel, y la página aclara que eso no garantiza que sea confiable.
 - Resultado en `/resultado/<uuid>/`, con identificador aleatorio y `Cache-Control: no-store`: nivel, motivos, qué hacer, detalle técnico colapsado, botón «Avisar a un familiar» desde Ten cuidado y reporte de desacuerdo. Lo que se vio en la imagen (citas, extracto y contenido del QR) se muestra enmascarado y vive 24 h en la caché técnica.
 - Guía «Ya hice clic, di mis datos o pagué» (`/guia/`), estafas frecuentes en el Perú (`/estafas-frecuentes/`), páginas legales, `security.txt` y el formulario «Mi web aparece por error».
+- Guía del caso (`/guia/caso/`): desde un resultado de Ten cuidado o más, pasos en orden para la entidad detectada, lo que pasó y el equipo afectado, con canales aprobados del catálogo y un texto para el soporte. Preguntas cerradas, sin guardar respuestas. Ver [docs/guia-personalizada.md](docs/guia-personalizada.md).
 - Instalable como app (`manifest.webmanifest`, `sw.js` y `static/js/pwa.js`). En Android aparece en el menú de compartir: un enlace compartido llega al inicio ya pegado.
 - Ajustes de lectura (tamaño del texto y alto contraste) guardados en `localStorage`, controles de 48 px, contraste medido por tests y revisión con axe-core en el CI.
 
@@ -34,8 +35,8 @@ El modelo multimodal:
 
 La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bloqueo tras 5 intentos, sesión de 30 minutos y roles Analista y Administrador:
 
-- Panel de estadísticas con los análisis por día, nivel, tipo de entrada, modalidad y departamento, los reportes pendientes, el estado de las fuentes y las campañas activas.
-- Cola de curación de reportes, invalidación de resultados por dominio y consulta de la auditoría, que es de solo agregar.
+- Consola propia con Tailwind CSS ([docs/consola.md](docs/consola.md)): resumen con comparación contra el período anterior, explorador de análisis con filtros combinables, orden, columnas y detalle, y secciones de direcciones, QR, capturas, textos, guía personalizada, amenazas y operación. Cada gráfico tiene su tabla y lleva a las filas que cuenta. Exporta CSV, Excel e informe imprimible. Qué significa cada cifra está en [docs/consola-metricas.md](docs/consola-metricas.md).
+- Cola de revisión de reportes, invalidación de resultados por dominio y consulta de la auditoría, que es de solo agregar.
 - Catálogo de marcas y dominios oficiales, con aprobación por TOTP e historial.
 - Reglas del motor con versiones: una versión candidata se edita, se simula contra los análisis guardados y se activa con TOTP. Cada veredicto guarda su versión.
 - Campañas: desde Ten cuidado, los análisis parecidos (misma web, mismo patrón de dirección, misma marca imitada o texto casi igual por simhash) se agrupan solos. Un analista fusiona o separa campañas con una justificación que queda en la auditoría.
@@ -43,7 +44,7 @@ La consola interna (en la ruta de `DJANGO_ADMIN_PATH`), con TOTP obligatorio, bl
 
 Datos y seguridad:
 
-- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La URL completa solo con Peligroso o Peligro alto. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
+- Cada análisis guarda fecha, tipo de entrada, nivel, puntaje, señales, versión de reglas, dominio y departamento aproximado. La dirección de cada enlace se guarda completa, la recibida y la final, con cualquier nivel, y solo la ve un administrador; las tablas y exportaciones normales usan su forma mínima, que se guarda con Peligroso o Peligro alto. Nada de IP, imágenes ni texto en claro: el texto se enmascara antes de guardarse o loguearse. `purgar_datos` aplica los plazos de retención.
 - El departamento sale de la IP con la base local de DB-IP, en memoria, sin guardar la IP.
 - Capa de entrada con rate limit por IP (30 análisis cada 10 minutos, con HMAC de la IP), tope de 5 MB por solicitud, CSRF, CSP sin código en línea, cabeceras de seguridad y `Server-Timing` con la duración de cada solicitud.
 - `core/net.py` valida cada destino y cada redirección contra redes privadas, metadatos de nube, IPv4 dentro de IPv6 y NAT64, y se conecta a la IP ya validada para evitar DNS rebinding.
@@ -77,7 +78,8 @@ Monolito modular en Django 5.2: una sola aplicación, una sola imagen Docker y s
 | `inteligencia` | Un adaptador por proveedor de Threat Intelligence, con timeout por fuente y circuit breaker | Interfaz común y seis fuentes externas |
 | `motor` | Motor de riesgo, motor de explicación y base de reputación propia | Riesgo con reglas versionadas (`versiones.py`), explicación de enlaces y de contenido, reputación propia |
 | `catalogo` | Marcas peruanas, dominios oficiales y variantes de suplantación, con versiones | Marcas y dominios oficiales, con aprobación por TOTP y auditoría |
-| `curacion` | Cola de reportes, campañas e invalidación de resultados | Cola, invalidación, campañas, panel de estadísticas y purga por retención |
+| `curacion` | Cola de reportes, campañas e invalidación de resultados | Cola, invalidación, campañas y purga por retención |
+| `consola` | Pantallas propias de la consola interna | Resumen, explorador, secciones, exportaciones y diccionario de métricas |
 
 `inteligencia` no tiene modelos y no está en `INSTALLED_APPS`.
 
@@ -152,7 +154,13 @@ Los comandos de este README están escritos para bash. En Windows funcionan en G
    docker compose exec web python manage.py crear_cuenta_interna <usuario> --rol administrador
    ```
 
-5. Opcional, para que las capturas se lean con el modelo: levanta el servidor de inferencia (siguiente sección) y define `ALERTA_MODELO_*` en `.env`. Sin él, la plataforma funciona completa y las capturas se analizan por su QR y sus enlaces.
+5. Opcional, para que la guía del caso muestre canales oficiales: carga el catálogo con una cuenta administradora y apruébalo con otra desde la consola, con su TOTP ([docs/catalogo-canales.md](docs/catalogo-canales.md)).
+
+   ```bash
+   docker compose exec web python manage.py cargar_catalogo --solicitante <usuario>
+   ```
+
+6. Opcional, para que las capturas se lean con el modelo: levanta el servidor de inferencia (siguiente sección) y define `ALERTA_MODELO_*` en `.env`. Sin él, la plataforma funciona completa y las capturas se analizan por su QR y sus enlaces.
 
 La primera vez que se crea el volumen `pgdata`, `scripts/init_postgres.sql` crea el rol `alerta` sin superusuario, igual que el de producción. Si tu volumen es anterior a ese script, el rol sigue siendo superusuario. Para recrearlo, borrando los datos locales:
 
@@ -217,6 +225,10 @@ pytest --cov
 | `ALERTA_MODELO_NOMBRE` | Modelo que se pide al servidor de inferencia. Por defecto `qwen3-vl:4b-instruct` |
 | `ALERTA_MODELO_TOKEN` | Token que el proxy exige en `Authorization: Bearer`. Es el `TOKEN_INFERENCIA` del servidor |
 | `ALERTA_MODELO_SEGUNDOS` | Plazo de la respuesta del modelo. Por defecto 40, con tope de 45 |
+| `ALERTA_GUIA_IA` | Si el modelo elige y ordena los textos de la guía del caso. Apagada por defecto |
+| `ALERTA_GUIA_IA_SOLO_DESPIERTO` | Con `True`, la guía usa el modelo solo si respondió a un análisis hace menos de 45 s y nunca lo despierta. Por defecto `True` |
+| `ALERTA_GUIA_IA_DIARIO` | Consultas de la guía al modelo por día. Por defecto 100 |
+| `ALERTA_GUIA_IA_SEGUNDOS` | Plazo de cada consulta de la guía. Por defecto 12, con tope de 20 |
 
 El código también lee `DB_CONN_MAX_AGE` (`config/settings/base.py`), `PORT` y `WEB_CONCURRENCY` (`scripts/entrypoint.sh`), que no están en la plantilla, y `RENDER_GIT_COMMIT`, que Render define en cada despliegue y `/health/` devuelve como commit.
 
@@ -276,7 +288,8 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 ├── core/                   # capa de entrada, salud, auditoría, enmascarado, política de salida (net.py)
 ├── analisis/               # orquestador y analizadores de enlaces, imágenes, QR y texto
 ├── catalogo/               # marcas peruanas y dominios oficiales
-├── curacion/               # cola de reportes, campañas, invalidación, panel y retención
+├── curacion/               # cola de reportes, campañas, invalidación y retención
+├── consola/                # pantallas de la consola interna, métricas y exportaciones
 ├── inteligencia/           # interfaz común y un archivo por fuente externa
 ├── motor/                  # motor de riesgo con versiones, explicación y reputación propia
 ├── infra/inferencia/       # servidor de inferencia: Ollama y proxy Caddy
@@ -287,6 +300,8 @@ El job `secretos` descarga el binario de gitleaks 8.21.2 y ejecuta `gitleaks det
 │   ├── pruebas-seguridad.md  # cada caso de seguridad con su test (tarea 57)
 │   ├── plan.md             # tareas numeradas en orden de implementación
 │   ├── decisiones.md       # decisiones del equipo y pendientes
+│   ├── consola.md          # cómo está hecha la consola y cómo se mantiene
+│   ├── consola-metricas.md # qué significa cada cifra de la consola
 │   └── incidentes.md       # respuesta a incidentes y restauración de la base
 ├── scripts/
 │   ├── accesibilidad/      # revisión con axe-core del job de accesibilidad

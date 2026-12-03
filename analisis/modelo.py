@@ -42,6 +42,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 from django.conf import settings
+from django.core.cache import cache
 
 from core.enmascarado import enmascarar
 from core.net import ModeloNoDisponible, pedir_modelo
@@ -52,6 +53,11 @@ logger = logging.getLogger(__name__)
 # larga solo alarga la espera de todos. Con el turno ocupado más de esto, el análisis
 # sigue sin el modelo y lo dice.
 MAX_SIMULTANEOS = 1
+# El servidor del modelo se apaga tras 60 s sin pedidos (infra/inferencia/modal_app.py). Una
+# respuesta de hace menos de esto indica que sigue encendido: la guía del caso solo lo usa
+# entonces, para no pagar ella sola un arranque en frío ni la espera hasta que se apague.
+DESPIERTO_SEGUNDOS = 45
+_CLAVE_DESPIERTO = "modelo:respondio"
 ESPERA_DE_TURNO_SEGUNDOS = 10
 # Tope de lo que escribe el modelo. Una captura de un chat cabe con holgura.
 MAX_TOKENS = 1200
@@ -319,7 +325,18 @@ def _consultar(pedido: dict, nombre: str) -> tuple[str, dict | None, float]:
         return estado, None, time.monotonic() - inicio
     finally:
         _turnos.release()
+    marcar_despierto()
     return OK, respuesta, time.monotonic() - inicio
+
+
+def marcar_despierto() -> None:
+    """Anota que el modelo acaba de responder. Solo la marca, sin nada del pedido."""
+    cache.set(_CLAVE_DESPIERTO, 1, timeout=DESPIERTO_SEGUNDOS)
+
+
+def despierto() -> bool:
+    """Si el modelo respondió a un análisis hace menos de DESPIERTO_SEGUNDOS."""
+    return cache.get(_CLAVE_DESPIERTO) is not None
 
 
 def _pedido(nombre: str, jpeg: bytes) -> dict:

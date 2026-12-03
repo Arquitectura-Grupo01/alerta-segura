@@ -151,14 +151,21 @@ El equipo todavía no decide cómo será, así que no se programa. El informe pr
 
 - Guarda fecha, tipo de entrada, veredicto, puntaje, dominio, marca suplantada y departamento aproximado.
 - La IP solo se usa en memoria para estimar la región y no se guarda.
-- La URL completa se guarda solo con Peligroso o superior. En otro caso, solo el dominio.
+- La URL se guarda en su forma mínima y con la huella de la completa solo con Peligroso o superior. Las cifras y exportaciones normales usan esa forma.
+- La dirección completa de cada enlace, recibida y final, se guarda aparte con cualquier nivel y solo la ve un administrador (decisión del 2026-12-03).
 - No guarda textos ni imágenes.
 
-### Panel de estadísticas (al final)
+### Estadísticas en la consola
 
-- Filtros por fecha, tipo de entrada y departamento.
-- Análisis por día, distribución de veredictos, dominios maliciosos más consultados, marcas más suplantadas, campañas activas, reportes pendientes, tasa de aciertos de la caché y estado y cuota de cada fuente.
-- Solo agregados. Por región no se muestran grupos con menos de 5 análisis.
+Detalle en [consola.md](consola.md) y cada cifra en [consola-metricas.md](consola-metricas.md).
+
+- Filtros combinables por período, tipo de entrada, departamento, resultado, estado, entidad, dominio, modalidad, caché, señal, fuente, campaña y reportes.
+- Una consulta es lo que la persona pegó o subió. Los enlaces sacados de una captura, un QR o un texto se cuentan aparte.
+- Días de Lima, comparación con un período anterior de igual largo (hasta la misma hora si el período sigue en curso) y cambios en unidades con menos de 20 casos.
+- Resultados sin nivel aparte, por estado, fuera de los porcentajes de riesgo.
+- Cada gráfico con su tabla y con enlace a las filas que cuenta.
+- Exportación CSV, XLSX e informe imprimible con período, zona horaria y fecha de generación, protegidos contra fórmulas y auditados.
+- Por región no se muestran grupos con menos de 5 consultas.
 
 ## Requisitos de calidad
 

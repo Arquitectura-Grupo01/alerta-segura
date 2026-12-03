@@ -11,3 +11,5 @@ django-otp~=1.7.5
 # Capturas y QR (tareas 42 y 43): validar y reducir imágenes, y leer códigos QR.
 Pillow~=13.0
 zxing-cpp~=3.2
+# Exportación a Excel de la consola: solo escribe, sin dependencias, licencia BSD-2-Clause.
+XlsxWriter~=3.3

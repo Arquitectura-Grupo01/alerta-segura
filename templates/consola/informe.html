@@ -1,0 +1,28 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block encabezado %}
+<h1>Informe de Alerta Segura</h1>
+<p>Período {{ filtros.periodo.etiqueta }}, hora de Lima (UTC-5). Generado el {{ generado|date:"j \d\e F \d\e Y \a \l\a\s H:i" }} por {{ user.get_username }}.{% if incompleto %} El período todavía no termina.{% endif %}</p>
+{% endblock %}
+{% block contexto %}{% endblock %}
+{% block acciones %}<button class="boton boton-principal" type="button" data-imprimir hidden><svg class="icono" aria-hidden="true"><use href="#i-imprimir"/></svg>Imprimir o guardar como PDF</button><a class="boton" href="{% url 'admin:index' %}?{{ filtros.enlace }}">Volver al resumen</a>{% endblock %}
+{% block contenido %}
+{% with a=datos.actual c=datos.cambios %}
+<dl class="cifras">
+  <div class="cifra"><dt>Consultas recibidas</dt><dd><span class="cifra-valor">{{ a.consultas|miles }}</span>{% include "consola/parciales/cambio.html" with cambio=c.consultas %}</dd></div>
+  <div class="cifra"><dt>Peligroso o Peligro alto</dt><dd><span class="cifra-valor">{{ a.riesgo|miles }}<span class="cifra-unidad">{{ datos.porcentaje_riesgo|pct }} de las evaluadas</span></span>{% include "consola/parciales/cambio.html" with cambio=c.riesgo %}</dd></div>
+  <div class="cifra"><dt>No se pudieron evaluar</dt><dd><span class="cifra-valor">{{ a.sin_nivel|miles }}</span>{% include "consola/parciales/cambio.html" with cambio=c.sin_nivel %}</dd></div>
+  <div class="cifra"><dt>Enlaces desde la caché</dt><dd><span class="cifra-valor">{{ datos.porcentaje_cache|pct }}</span><p class="tarjeta-nota">{{ a.enlaces_cache }} de {{ a.enlaces }} enlaces, {{ a.derivados }} derivados de contenidos.</p></dd></div>
+</dl>
+<section class="seccion tarjeta">{% include "consola/parciales/grafico_linea.html" with g=g_linea titulo="Consultas por día" nota="Continua: este período. Punteada: el anterior." %}</section>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta"><h2 class="tarjeta-titulo mb-3">Resultados</h2><table class="tabla tabla-compacta"><caption>Resultados</caption><thead><tr><th scope="col">Resultado</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Porcentaje</th></tr></thead><tbody>{% for r in datos.resultados %}<tr><td>{% nivel r.nivel %}</td><td class="numero">{{ r.cantidad }}</td><td class="numero">{{ r.porcentaje|pct }}</td></tr>{% endfor %}{% for s in datos.sin_nivel %}<tr><td>{% nivel None s.estado %}</td><td class="numero">{{ s.cantidad }}</td><td class="numero tenue">aparte</td></tr>{% endfor %}</tbody></table></section>
+  <section class="tarjeta"><h2 class="tarjeta-titulo mb-3">Por tipo de entrada</h2><table class="tabla tabla-compacta"><caption>Por tipo</caption><thead><tr><th scope="col">Tipo</th><th class="numero" scope="col">Consultas</th><th class="numero" scope="col">Peligroso o más</th><th class="numero" scope="col">Sin nivel</th></tr></thead><tbody>{% for t in datos.por_tipo %}<tr><td>{{ t.texto }}</td><td class="numero">{{ t.cantidad }}</td><td class="numero">{{ t.riesgo }}</td><td class="numero">{{ t.sin_nivel }}</td></tr>{% endfor %}</tbody></table></section>
+  <section class="tarjeta"><h2 class="tarjeta-titulo mb-3">Entidades más suplantadas</h2>{% if amenazas.entidades %}<table class="tabla tabla-compacta"><caption>Entidades</caption><thead><tr><th scope="col">Entidad</th><th class="numero" scope="col">Consultas</th><th scope="col">Cambio</th></tr></thead><tbody>{% for e in amenazas.entidades %}<tr><td>{{ e.marca_suplantada }}</td><td class="numero">{{ e.consultas }}</td><td class="tenue text-[0.8125rem]">{{ e.cambio.texto }}</td></tr>{% endfor %}</tbody></table>{% else %}<p class="tenue">Ninguna en el período.</p>{% endif %}</section>
+  <section class="tarjeta"><h2 class="tarjeta-titulo mb-3">Revisión</h2><dl class="ficha"><dt>Reportes recibidos</dt><dd>{{ amenazas.reportes.total }} ({{ amenazas.reportes.era_estafa }} «era estafa», {{ amenazas.reportes.era_legitimo }} «era legítimo»)</dd>{% for d in amenazas.decisiones %}<dt>{{ d.texto }}</dt><dd>{{ d.cantidad }}</dd>{% endfor %}<dt>Pendientes ahora</dt><dd>{{ pendientes.casos }} web{{ pendientes.casos|pluralize }}</dd><dt>Campañas activas ahora</dt><dd>{{ pendientes.campanas_activas }}</dd></dl></section>
+</div>
+<section class="seccion"><h2 class="mb-3">Definiciones</h2>
+  <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Definiciones de las cifras</caption><thead><tr><th scope="col">Cifra</th><th scope="col">Cómo se cuenta</th><th scope="col">Límites</th></tr></thead><tbody>{% for m in definiciones %}<tr><td>{{ m.nombre }}</td><td>{{ m.unidad|capfirst }}. {{ m.formula }}.</td><td class="tenue">{{ m.limitaciones }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endwith %}
+{% endblock %}

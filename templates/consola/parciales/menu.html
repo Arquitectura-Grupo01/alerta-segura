@@ -1,0 +1,10 @@
+{% for grupo in grupos %}
+<div class="nav-grupo">
+  <h2>{{ grupo.titulo }}</h2>
+  <ul>
+    {% for entrada in grupo.entradas %}
+    <li><a class="nav-enlace" href="{{ entrada.url }}"{% if entrada.actual %} aria-current="page"{% endif %}><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-{{ entrada.icono }}"/></svg>{{ entrada.titulo }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endfor %}

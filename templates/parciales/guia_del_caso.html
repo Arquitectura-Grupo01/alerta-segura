@@ -1,0 +1,28 @@
+{% comment %}
+  Guía para quien ya hizo clic, desde un resultado de Ten cuidado o más. Cada botón abre la
+  guía del caso (analisis/vistas_caso.py) con el contexto firmado de este análisis: la entidad
+  y unos códigos de señales, sin la dirección, el texto ni el identificador del análisis.
+{% endcomment %}
+<section class="seccion seccion-ya" id="ya-hice-clic" aria-labelledby="ya-titulo">
+  <div class="contenedor">
+    <div class="ya">
+      <div class="ya-texto">
+        <h2 id="ya-titulo">¿Ya hiciste clic, entregaste datos o pagaste? <span class="tenue">Te damos los pasos para este caso.</span></h2>
+        <p>Usamos lo que encontró este análisis y unas preguntas cortas. No te pedimos claves, DNI ni números de tarjeta.</p>
+        <p class="consejo"><b>Llama a tu banco con el número de tu tarjeta o de su app.</b> Nunca uses el número que vino en el mensaje.</p>
+      </div>
+      <div>
+        <form method="post" action="{% url 'guia_caso' %}" data-caso>
+          {% csrf_token %}
+          <input type="hidden" name="contexto" value="{{ contexto_caso }}">
+          <ul class="situaciones">
+            <li><button type="submit" name="inicio" value="clic"><span class="situacion"><span class="situacion-titulo">Ya hice clic</span><span class="situacion-pista">Abrí el enlace o escaneé el código</span></span><svg aria-hidden="true" focusable="false" width="22" height="22"><use href="#i-flecha"/></svg></button></li>
+            <li><button type="submit" name="inicio" value="datos"><span class="situacion"><span class="situacion-titulo">Entregué datos</span><span class="situacion-pista">Una clave, mi tarjeta o un código</span></span><svg aria-hidden="true" focusable="false" width="22" height="22"><use href="#i-flecha"/></svg></button></li>
+            <li><button type="submit" name="inicio" value="pago"><span class="situacion"><span class="situacion-titulo">Pagué</span><span class="situacion-pista">Por Yape, Plin, transferencia o tarjeta</span></span><svg aria-hidden="true" focusable="false" width="22" height="22"><use href="#i-flecha"/></svg></button></li>
+          </ul>
+        </form>
+        <p class="ya-general"><a href="{% url 'guia' %}">Ver la guía general con todas las situaciones</a></p>
+      </div>
+    </div>
+  </div>
+</section>

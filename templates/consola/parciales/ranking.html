@@ -1,0 +1,7 @@
+{% load consola %}
+{% if filas %}
+<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>{{ titulo }}</caption>
+  <thead><tr><th scope="col">{{ columna|default:"Código" }}</th><th class="numero" scope="col">Cantidad</th><th class="numero" scope="col">Porcentaje</th></tr></thead>
+  <tbody>{% for f in filas %}<tr><td>{% if f.enlace %}<a href="{{ url_explorador }}?{{ f.enlace }}">{{ f.texto }}</a>{% else %}{{ f.texto }}{% endif %}</td><td class="numero">{{ f.cantidad|miles }}</td><td class="numero">{{ f.porcentaje|pct }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="vacio">{{ vacio|default:"Sin datos en este período." }}</p>{% endif %}

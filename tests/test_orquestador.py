@@ -29,6 +29,7 @@ from motor.cache import (
     vigencia_segundos,
 )
 from motor.explicacion import OCUPADO, hace_cuanto
+from motor.reputacion import huella
 from motor.riesgo import VERSION_INICIAL, Nivel, Senales, calcular
 
 pytestmark = pytest.mark.django_db
@@ -69,7 +70,7 @@ def analizar(client, enlace):
 
 # --- Tarea 15: qué se guarda de cada análisis -------------------------------
 
-def test_un_analisis_que_no_es_peligroso_guarda_solo_el_dominio(client):
+def test_un_analisis_que_no_es_peligroso_guarda_en_el_registro_solo_el_dominio(client):
     analizar(client, URL)
     guardado = Analisis.objects.get()
     assert guardado.dominio == "ejemplo.pe"
@@ -77,14 +78,20 @@ def test_un_analisis_que_no_es_peligroso_guarda_solo_el_dominio(client):
     assert guardado.nivel < Nivel.PELIGROSO
     todo = " ".join(str(valor) for valor in vars(guardado).values())
     assert "abc123" not in todo and "confirmar" not in todo
+    # La dirección completa va aparte, a la tabla que solo ve el administrador
+    # (decisión del 2026-12-03; tests/test_consola_direcciones.py).
+    assert guardado.direccion_recibida.url == URL
 
 
-def test_un_analisis_peligroso_guarda_la_url_completa(client, fuente):
+def test_un_analisis_peligroso_guarda_la_url_minima_y_su_huella(client, fuente):
+    # La dirección completa puede llevar un token de la persona: se guarda con los valores
+    # tapados y, aparte, la huella de la completa para confirmar esa dirección exacta.
     fuente(lambda f: f.deteccion())
     analizar(client, URL)
     guardado = Analisis.objects.get()
     assert guardado.nivel == Nivel.PELIGROSO
-    assert guardado.url == URL
+    assert guardado.url == "https://ejemplo.pe/confirmar?token=[DATO]"
+    assert guardado.huella_url == huella(normalizar(URL).url)
 
 
 def test_el_modelo_borra_la_url_de_un_resultado_leve_por_cualquier_camino():

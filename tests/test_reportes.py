@@ -12,6 +12,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 
 from analisis.models import Analisis
+from analisis.normalizacion import normalizar_url
 from core.resultados import leer_resultado
 from curacion.admin import ReporteDesacuerdoAdmin
 from curacion.models import ReporteDesacuerdo
@@ -78,7 +79,9 @@ def test_cincuenta_reportes_de_un_origen_dejan_diez_pendientes_y_no_cambian_el_v
     # Ni el veredicto guardado ni el de la caché se movieron.
     peligroso.refresh_from_db()
     assert peligroso.nivel == Nivel.PELIGROSO
-    assert leer_resultado(peligroso.url, VERSION_INICIAL.numero)["nivel"] == Nivel.PELIGROSO
+    # La caché usa la dirección completa normalizada; la base guarda solo su forma mínima.
+    assert peligroso.url == "https://ejemplo.pe/confirmar?token=[DATO]"
+    assert leer_resultado(normalizar_url(URL), VERSION_INICIAL.numero)["nivel"] == Nivel.PELIGROSO
     pagina = client.get(reverse("resultado", args=[peligroso.publico]))
     assert 'id="resultado-nivel">Peligroso</h1>' in pagina.content.decode()
     # Quien vuelve a consultar el enlace recibe Peligroso desde la caché.

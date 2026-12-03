@@ -64,18 +64,6 @@ class AnalisisAdmin(admin.ModelAdmin):
         return False
 
 
-def _acceso_analisis(request):
-    if not request.user.has_perm("analisis.view_analisis"):
-        return None
-    return {
-        "titulo": "Análisis",
-        "cifra": None,
-        "descripcion": "Cada consulta con su veredicto, señales y fuentes. Busca por web.",
-        "url": reverse("admin:analisis_analisis_changelist"),
-    }
-
-
-admin.site.agregar_acceso(_acceso_analisis, orden=30)
 # La simulación de una versión de reglas lee los análisis guardados (tarea 46).
 admin.site.agregar_vista(
     "motor/versionreglas/<int:pk>/simular/", simulacion.simular_view,

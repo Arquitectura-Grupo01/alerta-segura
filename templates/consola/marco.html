@@ -1,0 +1,66 @@
+{% load static consola %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>{% block titulo %}{{ titulo|default:"Consola" }}{% endblock %} en la consola de Alerta Segura</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/icono-192.png' %}">
+  <link rel="preload" href="{% static 'fonts/geist-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  {% block estilos_previos %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'consola/consola.css' %}">
+  {% block cabeza %}{% endblock %}
+  <script src="{% static 'consola/js/marco.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body class="{% block clase_cuerpo %}{% endblock %}">
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  {% include "consola/parciales/iconos.html" %}
+  <div class="marco">
+    {% if not is_popup %}
+    <aside class="lateral" id="menu-consola" aria-label="Secciones de la consola" data-menu>
+      <a class="marca-consola" href="{% url 'admin:index' %}"><span>Alerta Segura</span><span>Consola interna</span></a>
+      <nav class="flex-1 overflow-y-auto pb-6" aria-label="Secciones">{% menu_consola %}</nav>
+    </aside>
+    {% endif %}
+    <div class="min-w-0">
+      {% if not is_popup %}
+      <header class="barra">
+        <button class="barra-menu" type="button" aria-expanded="false" aria-controls="menu-consola" data-menu-abrir>
+          <svg class="icono size-4" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg>Menú
+        </button>
+        <nav class="migas" aria-label="Ubicación">{% block migas %}<a href="{% url 'admin:index' %}">Consola</a>{% if titulo %}<span aria-hidden="true">/</span><span>{{ titulo }}</span>{% endif %}{% endblock %}</nav>
+        {% if user.is_authenticated and has_permission %}
+        <div class="sesion">
+          <span class="hidden sm:inline">{% firstof user.get_short_name user.get_username %}</span>
+          <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button class="boton min-h-9 px-3" type="submit">Cerrar sesión</button></form>
+        </div>
+        {% endif %}
+      </header>
+      {% endif %}
+      <main class="pagina" id="contenido" tabindex="-1">
+        {% block mensajes %}
+        {% if messages %}
+        <ul class="mensajes" role="status">{% for mensaje in messages %}<li{% if mensaje.tags %} class="{{ mensaje.tags }}"{% endif %}>{{ mensaje|capfirst }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% endblock %}
+        {% block encabezado_completo %}
+        <div class="encabezado">
+          <div class="encabezado-texto">
+            {% block encabezado %}
+            <h1>{{ titulo }}</h1>
+            {% if descripcion %}<p>{{ descripcion }}</p>{% endif %}
+            {% endblock %}
+            {% block contexto %}{% if filtros %}<p class="contexto">Período {{ filtros.periodo.etiqueta }}, hora de Lima.{% if incompleto %} El período todavía no termina: se compara hasta la misma hora del período anterior.{% endif %}</p>{% endif %}{% endblock %}
+          </div>
+          <div class="acciones">{% block acciones %}{% endblock %}</div>
+        </div>
+        {% endblock %}
+        {% block contenido %}{% endblock %}
+        {% if medicion %}<p class="mt-12 text-[0.75rem] text-secundario no-imprimir">Calculado en {{ medicion.ms }} ms con {{ medicion.consultas }} consulta{{ medicion.consultas|pluralize }} a la base{% if medicion.cache %}, desde la caché de cifras{% endif %}.</p>{% endif %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

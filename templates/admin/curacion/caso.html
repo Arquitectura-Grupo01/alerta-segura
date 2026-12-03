@@ -1,73 +1,37 @@
-{% extends "admin/base_site.html" %}
+{% extends "consola/marco.html" %}
+{% load consola %}
 {% comment %}
-Un caso de la cola de curación: los pendientes de una web y el formulario de decisión.
+Un caso de la cola de revisión: los pendientes de una web y el formulario de decisión.
 Los mensajes de los dueños ya se guardaron enmascarados y se muestran escapados.
 {% endcomment %}
-
-{% block breadcrumbs %}
-<div class="breadcrumbs">
-<a href="{% url 'admin:index' %}">Inicio</a>
-&rsaquo; <a href="{% url 'admin:curacion_reportedesacuerdo_changelist' %}">Cola de curación</a>
-&rsaquo; {{ dominio }}
+{% block titulo %}Caso de {{ dominio }}{% endblock %}
+{% block migas %}<a href="{% url 'admin:index' %}">Consola</a><span aria-hidden="true">/</span><a href="{% url 'admin:curacion_reportedesacuerdo_changelist' %}">Cola de revisión</a><span aria-hidden="true">/</span><span>{{ dominio }}</span>{% endblock %}
+{% block encabezado %}<h1 class="mono">{{ dominio }}</h1><p>{{ reportes|length }} reporte{{ reportes|length|pluralize }} y {{ solicitudes|length }} pedido{{ solicitudes|length|pluralize }} pendientes.</p>{% endblock %}
+{% block acciones %}<a class="boton" href="{% url 'admin:consola_explorador' %}?web={{ dominio|urlencode }}&amp;origen=todos&amp;rango=90">Análisis de esta web</a>{% endblock %}
+{% block contenido %}
+{% if sondeo %}<p class="aviso aviso-error">Posible sondeo: un mismo origen consultó muchas direcciones de esta web en una hora.</p>{% endif %}
+<div class="rejilla-principal items-start">
+<div class="space-y-4 min-w-0">
+  <section class="tarjeta" aria-labelledby="t-rep"><h2 id="t-rep" class="tarjeta-titulo mb-3">Reportes pendientes</h2>
+  {% if reportes %}<div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Reportes</caption>
+    <thead><tr><th scope="col">Fecha</th><th scope="col">Reporte</th><th scope="col">Resultado</th><th scope="col">Dirección</th></tr></thead>
+    <tbody>{% for reporte in reportes %}<tr><td class="whitespace-nowrap">{{ reporte.fecha|date:"d/m/Y H:i" }}</td><td>{{ reporte.get_tipo_display }}</td><td><a href="{% url 'admin:consola_detalle' reporte.analisis_id %}">{% nivel reporte.analisis.nivel reporte.analisis.estado %}</a></td>
+      <td class="mono partir">{% if puede_ver_direcciones and reporte.analisis.direccion_recibida %}{{ reporte.analisis.direccion_recibida.url }}{% else %}{{ reporte.analisis.url|default:"Solo se guardó la web" }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="tenue">Ninguno.</p>{% endif %}
+  </section>
+  <section class="tarjeta" aria-labelledby="t-ped"><h2 id="t-ped" class="tarjeta-titulo mb-3">Pedidos de revisión pendientes</h2>
+  {% for solicitud in solicitudes %}<div class="border-t border-linea py-3 first:border-t-0 first:pt-0"><p class="tenue text-[0.8125rem]">{{ solicitud.fecha|date:"d/m/Y H:i" }}</p><p class="partir">{{ solicitud.mensaje|linebreaksbr }}</p></div>{% empty %}<p class="tenue">Ninguno.</p>{% endfor %}
+  </section>
 </div>
-{% endblock %}
-
-{% block content %}
-<div id="content-main">
-
-{% if sondeo %}
-<p class="errornote">Posible sondeo: un mismo origen consultó muchas direcciones de esta web en una hora.</p>
-{% endif %}
-
-<h2>Reputación propia</h2>
-{% if reputacion %}
-<ul>
-  <li>Análisis: {{ reputacion.analisis }}</li>
-  <li>Confirmada por un analista: {{ reputacion.confirmado_por_analista|yesno:"sí,no" }}</li>
-  <li>Reportes «sí era estafa»: {{ reputacion.reportes_estafa }}</li>
-  <li>Reportes «era legítimo»: {{ reputacion.reportes_legitimo }}</li>
-</ul>
-{% else %}
-<p>Sin datos propios de esta web.</p>
-{% endif %}
-
-<h2>Reportes pendientes</h2>
-{% if reportes %}
-<table>
-  <thead><tr><th scope="col">Fecha</th><th scope="col">Reporte</th><th scope="col">Veredicto del análisis</th><th scope="col">Dirección</th></tr></thead>
-  <tbody>
-  {% for reporte in reportes %}
-    <tr>
-      <td>{{ reporte.fecha|date:"Y-m-d H:i" }}</td>
-      <td>{{ reporte.get_tipo_display }}</td>
-      <td>{{ reporte.analisis.get_nivel_display }}</td>
-      <td>{{ reporte.analisis.url|default:"No guardada" }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p>Ninguno.</p>
-{% endif %}
-
-<h2>Pedidos de revisión pendientes</h2>
-{% for solicitud in solicitudes %}
-<div class="module">
-  <p>{{ solicitud.fecha|date:"Y-m-d H:i" }}</p>
-  <p>{{ solicitud.mensaje|linebreaksbr }}</p>
+<div class="space-y-4">
+  <section class="tarjeta" aria-labelledby="t-repu"><h2 id="t-repu" class="tarjeta-titulo mb-3">Reputación propia</h2>
+  {% if reputacion %}<dl class="ficha"><dt>Análisis</dt><dd>{{ reputacion.analisis }}</dd><dt>Fraude confirmado</dt><dd>{{ reputacion.confirmado_por_analista|yesno:"Sí,No" }}</dd><dt>«Sí era estafa»</dt><dd>{{ reputacion.reportes_estafa }}</dd><dt>«Era legítimo»</dt><dd>{{ reputacion.reportes_legitimo }}</dd></dl>{% else %}<p class="tenue">Sin datos propios de esta web.</p>{% endif %}
+  </section>
+  {% if puede_decidir and reportes or puede_decidir and solicitudes %}
+  <section class="tarjeta" aria-labelledby="t-dec"><h2 id="t-dec" class="tarjeta-titulo">Decisión</h2><p class="tarjeta-nota mb-3">Queda en la auditoría con tu cuenta y la justificación.</p>
+    <form class="formulario-consola" method="post">{% csrf_token %}{% include "consola/parciales/formulario.html" with formulario=formulario %}<button class="boton boton-principal mt-2" type="submit">Guardar decisión</button></form>
+  </section>
+  {% endif %}
 </div>
-{% empty %}
-<p>Ninguno.</p>
-{% endfor %}
-
-{% if puede_decidir and reportes or puede_decidir and solicitudes %}
-<h2>Decisión</h2>
-{{ formulario.non_field_errors }}
-<form method="post">{% csrf_token %}
-  {% for campo in formulario %}<div class="form-row">{{ campo.errors }}{{ campo.label_tag }} {{ campo }}{% if campo.help_text %}<div class="help">{{ campo.help_text }}</div>{% endif %}</div>{% endfor %}
-  <div class="submit-row"><input type="submit" value="Guardar decisión"></div>
-</form>
-{% endif %}
-
 </div>
 {% endblock %}

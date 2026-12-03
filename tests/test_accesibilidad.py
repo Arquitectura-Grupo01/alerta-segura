@@ -92,6 +92,7 @@ CONTROLES = (
     ".guia-indice a", ".guia-ruta a", ".ajustes-abrir", ".ajustes-opcion", ".saltar",
     ".archivo", ".boton-secundario", ".contenido-ver",
     ".guia-opcion", ".guia-hecha", ".guia-cambiar", ".guia-enlaces a", ".guia-lista-acciones a",
+    ".situaciones button", ".ya-general a", ".caso-opcion", ".caso-lista select", ".caso-valor a",
 )
 
 

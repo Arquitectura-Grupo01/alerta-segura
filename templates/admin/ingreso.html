@@ -1,31 +1,40 @@
-{% extends "admin/login.html" %}
+{% load static %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>Ingreso a la consola de Alerta Segura</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/icono-192.png' %}">
+  <link rel="preload" href="{% static 'fonts/geist-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'consola/consola.css' %}">
+</head>
 {% comment %}
-Ingreso a la consola interna (core/consola.py). Igual que el login del admin, más el
-código del autenticador o de recuperación. No hay enlace para registrarse ni para
-recuperar la contraseña: las cuentas y los reinicios los hace un administrador.
+Ingreso a la consola interna (core/consola.py): usuario, contraseña y código del
+autenticador o de recuperación. No hay enlace para registrarse ni para recuperar la
+contraseña: las cuentas y los reinicios los hace un administrador.
 {% endcomment %}
-
-{% block content %}
-{% if form.errors and not form.non_field_errors %}
-<p class="errornote">Completa los campos marcados.</p>
-{% endif %}
-
-{% for error in form.non_field_errors %}
-<p class="errornote">{{ error }}</p>
-{% endfor %}
-
-<div id="content-main">
-
-{% if user.is_authenticated %}
-<p class="errornote">Tu sesión no tiene acceso a esta página. Ingresa con una cuenta interna y su código.</p>
-{% endif %}
-
-{% comment %}Usuario, contraseña y código, en el orden de core.consola.FormularioIngreso.{% endcomment %}
-<form id="login-form" method="post" action="{{ app_path }}">{% csrf_token %}
-  {% for campo in form %}<div class="form-row">{{ campo.errors }}{{ campo.label_tag }} {{ campo }}</div>{% endfor %}
-  <input type="hidden" name="next" value="{{ next }}">
-  <div class="submit-row"><input type="submit" value="Ingresar"></div>
-</form>
-
-</div>
-{% endblock %}
+<body>
+<main class="ingreso" id="contenido">
+  <p class="text-[0.8125rem] text-secundario">Alerta Segura</p>
+  <h1 class="mt-1">Consola interna</h1>
+  <p class="mt-2 text-[0.875rem]">Solo para el equipo. Necesitas tu usuario, tu contraseña y el código de tu app de autenticación.</p>
+  {% if form.errors and not form.non_field_errors %}<p class="aviso aviso-error mt-6" role="alert">Completa los campos marcados.</p>{% endif %}
+  {% for error in form.non_field_errors %}<p class="aviso aviso-error mt-6" role="alert">{{ error }}</p>{% endfor %}
+  {% if user.is_authenticated %}<p class="aviso mt-6">Tu sesión no tiene acceso a esta página. Ingresa con una cuenta interna y su código.</p>{% endif %}
+  {% comment %}Usuario, contraseña y código, en el orden de core.consola.FormularioIngreso.{% endcomment %}
+  <form id="login-form" class="formulario-consola" method="post" action="{{ app_path }}">{% csrf_token %}
+    {% for campo in form %}
+    <div class="campo-formulario">
+      <label class="rotulo" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+      {% for error in campo.errors %}<p class="error-campo">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="boton boton-principal w-full" type="submit">Ingresar</button>
+  </form>
+  <p class="mt-6 text-[0.8125rem] text-secundario">{% if not form.non_field_errors %}Tras 5 intentos fallidos seguidos, la cuenta se bloquea 15 minutos. {% endif %}La sesión se cierra sola a los 30 minutos sin actividad.</p>
+</main>
+</body>
+</html>

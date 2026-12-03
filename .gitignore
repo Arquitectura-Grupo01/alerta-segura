@@ -27,3 +27,4 @@ zap/
 
 # Node (solo scripts/accesibilidad, para el CI)
 node_modules/
+.herramientas/

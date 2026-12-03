@@ -84,13 +84,20 @@ def confirmado(urls: tuple[str, ...], dominio: str) -> bool:
     ).exists()
 
 
-def marcar_confirmado(dominio: str, valor: bool = True, url: str = "") -> None:
+def marcar_confirmado(
+    dominio: str, valor: bool = True, url: str = "", huella_url: str = ""
+) -> None:
     """Lo usa la cola de curación cuando un analista confirma o descarta un fraude.
 
-    También deja sin efecto los resultados guardados de esa web: sin eso, la caché
-    seguiría mostrando el nivel anterior hasta vencer.
+    `huella_url` es la que guarda el análisis (`Analisis.huella_url`): la dirección
+    completa no se guarda. También deja sin efecto los resultados guardados de esa web: sin
+    eso, la caché seguiría mostrando el nivel anterior hasta vencer.
     """
-    tipo, clave = (Reputacion.Tipo.URL, huella(url)) if url else (Reputacion.Tipo.DOMINIO, dominio)
+    huella_url = huella_url or (huella(url) if url else "")
+    if huella_url:
+        tipo, clave = Reputacion.Tipo.URL, huella_url
+    else:
+        tipo, clave = Reputacion.Tipo.DOMINIO, dominio
     fila, _ = Reputacion.objects.get_or_create(
         tipo=tipo, clave=clave, defaults={"dominio": dominio}
     )

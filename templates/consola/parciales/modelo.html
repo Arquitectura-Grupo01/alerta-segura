@@ -1,0 +1,11 @@
+{% load consola %}
+<section class="tarjeta" aria-labelledby="t-modelo">
+  <h2 id="t-modelo" class="tarjeta-titulo">Modelo local</h2>
+  {% if m.pedidos %}
+  <p class="tarjeta-nota mb-3">{{ m.pedidos|miles }} pedido{{ m.pedidos|pluralize }} al modelo; leyó {{ m.ok|miles }} ({{ m.porcentaje_ok|pct }}).{% if m.medidos %} Mediana de {{ m.mediana|floatformat:1 }} s y percentil 95 de {{ m.p95|floatformat:1 }} s en las {{ m.medidos }} lecturas que respondió.{% endif %}</p>
+  {% include "consola/parciales/ranking.html" with filas=m.estados titulo="Estado de las lecturas" columna="Estado" %}
+  {% include "consola/parciales/definicion.html" with metrica=metricas.modelo %}
+  {% else %}
+  <p class="vacio">Ningún pedido al modelo en el período. Si no está configurado en este servidor, las capturas se analizan por su QR y sus enlaces.</p>
+  {% endif %}
+</section>

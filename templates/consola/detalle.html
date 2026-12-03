@@ -1,0 +1,122 @@
+{% extends "consola/marco.html" %}
+{% load consola %}
+{% block migas %}<a href="{% url 'admin:index' %}">Consola</a><span aria-hidden="true">/</span><a href="{% url 'admin:consola_explorador' %}">Explorador</a><span aria-hidden="true">/</span><span>N.° {{ a.pk }}</span>{% endblock %}
+{% block encabezado %}
+<h1>{{ d.tipo }} n.° {{ a.pk }}</h1>
+<p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">{% nivel a.nivel a.estado %}<span class="tenue">{{ a.fecha|date:"l j \d\e F \d\e Y, H:i" }} (Lima)</span>{% if a.desde_cache %}<span class="tenue">Respondido desde la caché, calculado el {{ a.fecha_analisis|date:"j/m H:i" }}</span>{% endif %}</p>
+{% endblock %}
+{% block acciones %}
+<a class="boton" href="{% url 'resultado' a.publico %}" target="_blank" rel="noopener noreferrer">Página que vio la persona</a>
+{% if a.origen_id %}<a class="boton" href="{% url 'admin:consola_detalle' a.origen_id %}">Ver la consulta de origen</a>{% endif %}
+{% endblock %}
+{% block contenido %}
+<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_13rem]">
+<div class="min-w-0 space-y-4">
+
+  <section class="tarjeta" id="resultado" aria-labelledby="t-resultado">
+    <h2 id="t-resultado" class="tarjeta-titulo mb-4">Resultado</h2>
+    <dl class="ficha">
+      <dt>Nivel</dt><dd>{% nivel a.nivel a.estado %}</dd>
+      <dt>Estado del análisis</dt><dd>{{ d.estado }}</dd>
+      <dt>Puntaje y cobertura</dt><dd>{{ a.puntaje }} de 100, con {{ a.cobertura|floatformat:0 }} % de cobertura</dd>
+      <dt>Versión de reglas</dt><dd class="mono">{{ a.version_reglas }}</dd>
+      {% if d.reglas %}<dt>Reglas que se activaron</dt><dd><ul class="list-disc pl-5">{% for r in d.reglas %}<li>{{ r }}</li>{% endfor %}</ul></dd>{% endif %}
+      {% if a.marca_suplantada %}<dt>Entidad suplantada</dt><dd><a href="{% url 'admin:consola_explorador' %}?marca={{ a.marca_suplantada|urlencode }}&amp;origen=todos&amp;rango=90">{{ a.marca_suplantada }}</a></dd>{% endif %}
+      {% if a.modalidad %}<dt>Modalidad sugerida</dt><dd>{{ d.modalidad }} <span class="tenue">(pista por las palabras de la dirección)</span></dd>{% endif %}
+      {% if campana %}<dt>Campaña</dt><dd><a href="{% url 'admin:curacion_campana_changelist' %}?q={{ campana.campana.nombre|urlencode }}">{{ campana.campana }}</a> <span class="tenue">({{ campana.campana.volumen }} envíos)</span></dd>{% endif %}
+    </dl>
+  </section>
+
+  {% if d.formas %}{% with f=d.formas %}
+  <section class="tarjeta" id="direcciones" aria-labelledby="t-direcciones">
+    <h2 id="t-direcciones" class="tarjeta-titulo">Direcciones</h2>
+    <p class="tarjeta-nota mb-4">Cada forma sirve para algo distinto. Ninguna se abre desde aquí: cópiala solo para investigar en un entorno seguro.</p>
+    <dl class="ficha">
+      {% if f.guardada and puede_ver_direcciones %}
+        <dt>Recibida, tal cual</dt>
+        <dd><code class="direccion-completa" id="dir-recibida">{{ f.recibida }}</code>
+          <button class="boton mt-2 min-h-9" type="button" data-copiar="dir-recibida" hidden><svg class="icono" aria-hidden="true"><use href="#i-copiar"/></svg><span>Copiar</span></button>
+          {% if f.recibida_recortada %}<p class="error-campo mt-1">Se guardó cortada: la original pasaba de 8192 caracteres.</p>{% endif %}
+          <p class="tarjeta-nota">Lo que pegó la persona o salió de la imagen o el texto. Puede traer el token o el DNI de una víctima.</p></dd>
+        {% if f.solicitada and f.solicitada != f.recibida %}<dt>Pedida por el servidor</dt><dd><code class="direccion-completa">{{ f.solicitada }}</code><p class="tarjeta-nota">Sin usuario ni fragmento (#...), con todos sus parámetros. Con esta se siguieron las redirecciones.</p></dd>{% endif %}
+        {% if f.normalizada and f.normalizada != f.solicitada %}<dt>Normalizada</dt><dd><code class="direccion-completa">{{ f.normalizada }}</code><p class="tarjeta-nota">Además sin parámetros de rastreo (utm_, fbclid). Es la clave de la caché de resultados.</p></dd>{% endif %}
+        <dt>{% if f.final_alcanzado %}Destino final{% else %}Último destino intentado{% endif %}</dt>
+        <dd>{% if f.misma_final %}<span class="tenue">La misma dirección recibida: no hubo redirecciones a otra.</span>{% elif f.final %}<code class="direccion-completa" id="dir-final">{{ f.final }}</code><button class="boton mt-2 min-h-9" type="button" data-copiar="dir-final" hidden><svg class="icono" aria-hidden="true"><use href="#i-copiar"/></svg><span>Copiar</span></button>{% if not f.final_alcanzado %}<p class="tarjeta-nota">El enlace no llegó a abrir una página: esta es la última dirección a la que apuntaba.</p>{% endif %}{% else %}<span class="tenue">No se llegó a ninguna dirección.</span>{% endif %}</dd>
+      {% elif f.guardada %}
+        <dt>Dirección completa</dt><dd class="tenue">Guardada. Solo la ve una cuenta con el permiso de direcciones completas.</dd>
+      {% else %}
+        <dt>Dirección completa</dt><dd class="tenue">No se guardó: el análisis es anterior al {{ d.fecha_direcciones }}, cuando solo se guardaba la forma mínima con Peligroso o más.</dd>
+      {% endif %}
+      <dt>Forma mínima</dt><dd>{% if f.minima %}<code class="direccion-completa">{{ f.minima }}</code><p class="tarjeta-nota">La que usan las tablas y exportaciones normales: valores, números largos y códigos cambiados por [DATO].</p>{% else %}<span class="tenue">Sin dato.</span>{% endif %}</dd>
+      <dt>Patrón de ruta</dt><dd class="mono">{{ f.patron|default:"Sin dato" }}</dd>
+      <dt>Web de destino</dt><dd class="mono">{{ a.dominio|default:"Sin web" }}{% if a.dominio_origen %} <span class="tenue">(el enlace pegado era de {{ a.dominio_origen }})</span>{% endif %}</dd>
+      <dt>Redirecciones</dt><dd>{% if a.redirecciones is None %}No se pudo llegar al destino{% else %}{{ a.redirecciones }}{% endif %}</dd>
+      {% if f.huella %}<dt>Huella normalizada</dt><dd class="mono partir tenue">{{ f.huella }}</dd>{% endif %}
+      {% if f.id_recibida %}<dt>Otras consultas</dt><dd><a href="{% url 'admin:consola_explorador' %}?direccion={{ f.id_recibida }}&amp;origen=todos&amp;rango=365">Ver todas las consultas de esta dirección exacta</a></dd>{% endif %}
+    </dl>
+  </section>
+  {% endwith %}{% endif %}
+
+  {% if a.tipo_entrada == "enlace" %}
+  <section class="tarjeta" id="senales" aria-labelledby="t-senales">
+    <h2 id="t-senales" class="tarjeta-titulo mb-4">Señales y fuentes</h2>
+    <dl class="ficha">
+      <dt>Cómo terminó</dt><dd>{{ d.acceso|default:"Sin dato" }}{% if d.codigo_http %} <span class="tenue">(HTTP {{ d.codigo_http }})</span>{% endif %}</dd>
+      <dt>Edad de la web</dt><dd>{% if d.edad_dias is None %}Desconocida{% else %}{{ d.edad_dias|miles }} días{% endif %}</dd>
+      <dt>Señales de la dirección</dt><dd>{% if d.heuristicas %}<ul class="list-disc pl-5">{% for h in d.heuristicas %}<li>{{ h }}</li>{% endfor %}</ul>{% else %}Ninguna{% endif %}</dd>
+      {% if d.pagina %}<dt>En la página</dt><dd class="mono">{{ d.pagina|join:", " }}</dd>{% endif %}
+      {% if d.plataforma %}<dt>Contenido de terceros</dt><dd>{{ d.plataforma }}</dd>{% endif %}
+      {% if d.oficial %}<dt>Web oficial de</dt><dd>{{ d.oficial }}</dd>{% endif %}
+    </dl>
+    {% if d.fuentes %}
+    <div class="tabla-caja mt-4"><table class="tabla tabla-compacta"><caption>Respuesta de cada fuente externa</caption>
+      <thead><tr><th scope="col">Fuente</th><th scope="col">Estado guardado</th></tr></thead>
+      <tbody>{% for fuente in d.fuentes %}<tr><td>{{ fuente.titulo }}</td><td>{{ fuente.texto }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="tarjeta-nota mt-2">Solo el estado. La respuesta del proveedor vive 24 horas en la caché técnica y no se guarda.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="tarjeta" id="contenido-analizado" aria-labelledby="t-contenido">
+    <h2 id="t-contenido" class="tarjeta-titulo">Qué se encontró</h2>
+    <p class="tarjeta-nota mb-4">La imagen y el texto no se guardan: aquí solo hay códigos.</p>
+    <dl class="ficha">
+      {% if d.categorias %}<dt>Categorías del texto</dt><dd>{{ d.categorias|join:", " }}</dd>{% endif %}
+      {% if d.patrones %}<dt>Modalidades del texto</dt><dd>{{ d.patrones|join:", " }}</dd>{% endif %}
+      {% if d.marcas %}<dt>Marcas nombradas</dt><dd>{{ d.marcas|join:", " }}</dd>{% endif %}
+      {% if d.qr %}<dt>Códigos QR</dt><dd>{{ d.qr|join:", " }}{% if d.qr_abre_app %} <span class="tenue">(abre otra app)</span>{% endif %}</dd>{% endif %}
+      {% if d.modelo.estado %}<dt>Modelo local</dt><dd>{{ d.modelo.estado }}{% if d.modelo.segundos %} en {{ d.modelo.segundos }} s{% endif %}{% if d.modelo.nombre %} <span class="tenue mono">({{ d.modelo.nombre }})</span>{% endif %}</dd>{% endif %}
+      {% if d.modelo.tipo %}<dt>Qué muestra la imagen</dt><dd>{{ d.modelo.tipo }}</dd>{% endif %}
+      {% if d.modelo.indicadores %}<dt>Indicadores del modelo</dt><dd>{{ d.modelo.indicadores|join:", " }}</dd>{% endif %}
+      {% if d.aporte_modelo %}<dt>Aporte del modelo</dt><dd>{{ d.aporte_modelo }} puntos</dd>{% endif %}
+      {% if d.sin_analizar %}<dt>Enlaces sin revisar</dt><dd>{{ d.sin_analizar }} (se acabó el tiempo o el proceso estaba ocupado)</dd>{% endif %}
+      {% if not d.categorias and not d.qr and not d.modelo.estado %}<dt>Hallazgos</dt><dd class="tenue">Ninguno guardado.</dd>{% endif %}
+    </dl>
+  </section>
+  {% endif %}
+
+  {% if hijos %}
+  <section class="tarjeta" id="enlaces" aria-labelledby="t-enlaces">
+    <h2 id="t-enlaces" class="tarjeta-titulo mb-3">Enlaces que salieron de esta consulta</h2>
+    <div class="tabla-caja"><table class="tabla tabla-compacta"><caption>Enlaces derivados</caption>
+      <thead><tr><th scope="col">N.°</th><th scope="col">Resultado</th><th scope="col">Web</th><th scope="col">Caché</th></tr></thead>
+      <tbody>{% for h in hijos %}<tr><td><a href="{% url 'admin:consola_detalle' h.pk %}">{{ h.pk }}</a></td><td>{% nivel h.nivel h.estado %}</td><td class="mono partir">{{ h.dominio }}</td><td>{{ h.desde_cache|yesno:"Sí,No" }}</td></tr>{% endfor %}</tbody></table></div>
+  </section>
+  {% endif %}
+
+  <section class="tarjeta" id="reportes" aria-labelledby="t-reportes">
+    <h2 id="t-reportes" class="tarjeta-titulo mb-3">Reportes de la persona</h2>
+    {% if reportes %}
+    <ul class="space-y-2 text-[0.875rem]">{% for r in reportes %}<li>{{ r.fecha|date:"d/m/Y H:i" }}: {{ r.get_tipo_display }}. {% if r.estado == "pendiente" %}<a href="{% url 'admin:curacion_caso' a.dominio %}">Pendiente, abrir el caso</a>{% else %}Revisado: {{ r.decision }}{% endif %}</li>{% endfor %}</ul>
+    <p class="tarjeta-nota mt-2">Un reporte es la opinión de quien consultó. No cambia el resultado hasta que un administrador lo revisa.</p>
+    {% else %}<p class="tenue text-[0.875rem]">Nadie reportó este resultado.</p>{% endif %}
+  </section>
+</div>
+<nav class="indice" aria-label="En esta página">
+  <a href="#resultado">Resultado</a>
+  {% if d.formas %}<a href="#direcciones">Direcciones</a>{% endif %}
+  {% if a.tipo_entrada == "enlace" %}<a href="#senales">Señales y fuentes</a>{% else %}<a href="#contenido-analizado">Qué se encontró</a>{% endif %}
+  {% if hijos %}<a href="#enlaces">Enlaces</a>{% endif %}
+  <a href="#reportes">Reportes</a>
+</nav>
+</div>
+{% endblock %}

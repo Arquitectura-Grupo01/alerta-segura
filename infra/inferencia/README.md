@@ -94,6 +94,8 @@ modal deploy modal_app.py                                    # muestra la direcc
 
 En Render, en Dev y en Prod: `ALERTA_MODELO_URL` con la dirección que mostró `modal deploy`, `ALERTA_MODELO_TOKEN` con el mismo token, `ALERTA_MODELO_NOMBRE=qwen3-vl:4b-instruct` y `ALERTA_MODELO_SEGUNDOS=40`. La comprobación es la de la sección siguiente.
 
+La guía del caso puede usar el mismo contenedor para ordenar sus explicaciones (`ALERTA_GUIA_IA`, apagada por defecto). Con `ALERTA_GUIA_IA_SOLO_DESPIERTO=True` solo lo consulta si respondió a un análisis hace menos de 45 s: no paga arranques ni ventanas ociosas propias. Costo por escenario y supuestos en [docs/guia-personalizada.md](../../docs/guia-personalizada.md#costo).
+
 ## Cómo comprobarlo
 
 ```bash

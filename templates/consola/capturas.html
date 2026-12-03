@@ -1,0 +1,22 @@
+{% extends "consola/marco.html" %}
+{% load static consola %}
+{% block scripts %}<script src="{% static 'consola/js/graficos.js' %}" defer></script>{% endblock %}
+{% block acciones %}<a class="boton" href="{{ url_explorador }}?{{ datos.filtros.enlace }}">Abrir en el explorador</a>{% endblock %}
+{% block contenido %}
+{% include "consola/parciales/filtros.html" %}
+<dl class="cifras">
+  <div class="cifra cifra-principal"><dt>Capturas analizadas</dt><dd><span class="cifra-valor">{{ datos.total|miles }}</span><p class="tarjeta-nota">{{ datos.con_texto|miles }} con texto que revisaron las reglas.</p></dd></div>
+  <div class="cifra"><dt>Con enlaces</dt><dd><span class="cifra-valor">{{ datos.enlaces.consultas_con_enlaces|miles }}</span><p class="tarjeta-nota">{{ datos.enlaces.total|miles }} enlace{{ datos.enlaces.total|pluralize }} sacado{{ datos.enlaces.total|pluralize }} de ellas.{% if datos.sin_analizar %} {{ datos.sin_analizar }} quedaron sin revisar por tiempo.{% endif %}</p></dd></div>
+  <div class="cifra"><dt>Con un QR adentro</dt><dd><span class="cifra-valor">{{ datos.con_qr|miles }}</span><p class="cifra-pie"><a href="{{ url_explorador }}?{{ datos.enlace_qr }}">Ver estas capturas</a></p></dd></div>
+  <div class="cifra"><dt>Con un comprobante de pago</dt><dd><span class="cifra-valor">{{ datos.con_pago|miles }}</span><p class="tarjeta-nota">Según las reglas del texto o lo que vio el modelo.</p></dd></div>
+</dl>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-res"><h2 id="t-res" class="tarjeta-titulo">Resultados y legibilidad</h2><p class="tarjeta-nota mb-3">«Información insuficiente» suele ser una imagen ilegible; «Sin relación con estafas», una foto o un meme fuera de alcance.</p>{% include "consola/parciales/distribucion.html" with d=datos.distribucion titulo="Resultados de las capturas" %}</section>
+  {% include "consola/parciales/modelo.html" with m=datos.modelo %}
+</div>
+<div class="rejilla-2 seccion">
+  <section class="tarjeta" aria-labelledby="t-tipos"><h2 id="t-tipos" class="tarjeta-titulo mb-3">Qué muestran, según el modelo</h2>{% include "consola/parciales/ranking.html" with filas=datos.modelo.tipos titulo="Tipos de imagen" columna="Tipo de imagen" vacio="El modelo no clasificó imágenes en el período." %}</section>
+  <section class="tarjeta" aria-labelledby="t-ind"><h2 id="t-ind" class="tarjeta-titulo">Indicadores que marcó el modelo</h2><p class="tarjeta-nota mb-3">Su opinión no es evidencia: solo cuenta si cita el texto de la imagen.</p>{% include "consola/parciales/ranking.html" with filas=datos.modelo.indicadores titulo="Indicadores" columna="Indicador" vacio="Sin indicadores en el período." %}</section>
+</div>
+<section class="seccion tarjeta" aria-labelledby="t-dias"><h2 id="t-dias" class="sr-only">Por día</h2>{% include "consola/parciales/grafico_apiladas.html" with g=g_apiladas titulo="Capturas por día y resultado" %}</section>
+{% endblock %}

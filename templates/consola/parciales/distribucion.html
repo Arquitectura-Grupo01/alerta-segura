@@ -1,0 +1,9 @@
+{% load consola %}
+<div class="tabla-caja"><table class="tabla tabla-compacta">
+  <caption>{{ titulo }}</caption>
+  <thead><tr><th scope="col">Resultado o estado</th><th class="numero" scope="col">Cantidad</th><th class="numero" scope="col">Porcentaje</th></tr></thead>
+  <tbody>
+    {% for n in d.niveles %}<tr><td><a href="{{ url_explorador }}?{{ n.enlace }}">{% nivel n.nivel %}</a></td><td class="numero">{{ n.cantidad|miles }}</td><td class="numero">{{ n.porcentaje|pct }} <span class="tenue">de las evaluadas</span></td></tr>{% endfor %}
+    {% for e in d.estados %}<tr><td><a href="{{ url_explorador }}?{{ e.enlace }}">{% nivel None e.estado %}</a></td><td class="numero">{{ e.cantidad|miles }}</td><td class="numero">{{ e.porcentaje|pct }} <span class="tenue">del total</span></td></tr>{% endfor %}
+  </tbody>
+</table></div>

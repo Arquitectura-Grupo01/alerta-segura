@@ -2677,3 +2677,202 @@ html[data-contraste="alto"] :focus-visible { outline-width: 4px; }
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* --- Guía del caso (templates/guia_caso.html) ------------------------------------------- */
+
+.situaciones button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: calc(100% + 24px);
+  min-height: 84px;
+  margin-inline: -12px;
+  padding: 18px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+
+.situaciones button svg {
+  flex: none;
+  color: var(--secundario);
+  transition: transform 0.2s var(--curva), color 0.15s;
+}
+
+@media (hover: hover) {
+  .situaciones button:hover {
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+
+  .situaciones button:hover svg { color: var(--texto); transform: translateX(4px); }
+}
+
+.situaciones button:focus-visible { outline-offset: -3px; }
+
+.ya-general { margin-top: 20px; }
+
+.ya-general a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--cuerpo);
+  text-underline-offset: 3px;
+}
+
+.caso-seccion {
+  max-width: 44rem;
+  margin-top: 64px;
+}
+
+.caso-seccion h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.125rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.caso-seccion > p { margin-top: 14px; }
+
+.caso-urgente {
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--linea);
+  border-bottom: 1px solid var(--linea);
+}
+
+.caso-pregunta {
+  margin: 0 0 40px;
+  padding: 0;
+  border: 0;
+}
+
+.caso-pregunta legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.caso-ayuda {
+  margin-bottom: 12px;
+  color: var(--secundario);
+  font-size: 1rem;
+}
+
+.caso-error {
+  margin-bottom: 12px;
+  color: var(--error);
+  font-weight: 500;
+}
+
+.caso-opcion {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.caso-opcion:first-of-type { border-top: 1px solid var(--linea); }
+
+.caso-opcion input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--texto);
+}
+
+.caso-lista select {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+}
+
+.caso-privacidad {
+  margin-top: 28px;
+  color: var(--secundario);
+  font-size: 1rem;
+}
+
+.caso-enviar { margin-top: 28px; }
+
+.caso-canales { margin: 14px 0 0; border-top: 1px solid var(--linea); }
+
+.caso-canales > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.caso-canales dt { color: var(--cuerpo); font-size: 1rem; }
+
+.caso-canales dd { margin: 4px 0 0; font-size: 1rem; }
+
+.caso-canales .caso-valor {
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 1.25rem;
+}
+
+.caso-valor a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--texto);
+  text-underline-offset: 4px;
+}
+
+.caso-fuente { color: var(--secundario); }
+
+.caso-fuente a { color: var(--cuerpo); text-underline-offset: 3px; }
+
+.caso-sin-canal {
+  margin-top: 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--linea);
+  color: var(--cuerpo);
+}
+
+.caso-guion {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.caso-guion p + p { margin-top: 8px; }
+
+.caso-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+a.boton-secundario {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+@media print {
+  .caso-acciones, .caso-privacidad { display: none; }
+}

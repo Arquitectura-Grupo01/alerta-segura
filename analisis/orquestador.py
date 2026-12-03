@@ -21,6 +21,7 @@ from urllib.parse import unquote
 from django.utils import timezone
 
 from analisis.destino import Destino, seguir_enlace
+from analisis.direcciones import registrar_direccion
 from analisis.edad import edad_en_dias, es_web_propia
 from analisis.heuristicas import (
     HEURISTICAS,
@@ -33,11 +34,12 @@ from analisis.heuristicas import (
     marca_imitada,
 )
 from analisis.huella import patron_de_ruta
-from analisis.models import Analisis
+from analisis.models import Analisis, Direccion
 from analisis.normalizacion import EnlaceNormalizado, URLInvalida, normalizar
 from analisis.pagina import RevisionPagina, revisar_pagina, terminos_de_marcas
 from analisis.plataformas import TIPOS_DE_TERCEROS, Recurso, nombre_de
 from catalogo.models import DominioOficial
+from core.enmascarado import url_para_guardar
 from core.resultados import leer_resultado
 from inteligencia.fuentes import (
     MOTIVO_CUOTA,
@@ -107,6 +109,10 @@ def analizar_enlace(enlace: EnlaceNormalizado, departamento: str = "") -> Analis
         veredicto, datos = _calcular(enlace, reglas)
     finally:
         _turnos.release()
+    # La dirección final completa va a `Direccion`, nunca a la caché de resultados: allí
+    # queda solo el número de su fila, para que un acierto de caché la vuelva a enlazar.
+    final = registrar_direccion(datos.pop("url_final", ""))
+    datos["direccion_final"] = final.pk if final else None
     sin_cupo = any(_estado_visible(fuente) == "sin_cupo" for fuente in datos["fuentes"])
     guardar_resultado(enlace.url, veredicto, datos, incompleto=sin_cupo)
     return _registrar(
@@ -265,6 +271,9 @@ def _calcular(enlace: EnlaceNormalizado, reglas: VersionReglas) -> tuple[Veredic
         "redirecciones": redirecciones,
         "marca_suplantada": marca_suplantada,
         "modalidad": modalidad,
+        # Dirección completa donde terminó el enlace o, si no respondió, la última que se
+        # intentó. analizar_enlace la pasa a `Direccion` y la quita antes de la caché.
+        "url_final": destino.url or destino.intentada,
         "motivos": list(explicacion.motivos),
         "acciones": list(explicacion.acciones),
         "fecha": fecha.isoformat(),
@@ -401,6 +410,14 @@ def _veredicto(datos: dict) -> Veredicto:
     return veredicto
 
 
+def _direccion(numero) -> Direccion | None:
+    """La fila de una dirección guardada. Una entrada de caché anterior no trae el número, y
+    la purga pudo borrar la fila mientras la entrada seguía vigente."""
+    if not isinstance(numero, int) or isinstance(numero, bool):
+        return None
+    return Direccion.objects.filter(pk=numero).first()
+
+
 def _registrar(
     enlace: EnlaceNormalizado,
     datos: dict,
@@ -410,14 +427,21 @@ def _registrar(
     departamento: str = "",
 ) -> Analisis:
     nivel = datos["nivel_visible"]
+    # La dirección completa se usó para analizar; se guarda solo su forma mínima y su huella.
+    guardar_url = nivel is not None and nivel >= Nivel.PELIGROSO
     return Analisis.objects.create(
         fecha_analisis=datetime.fromisoformat(datos["fecha"]),
         tipo_entrada=Analisis.Tipo.ENLACE,
         dominio=datos["dominio"],
         dominio_origen=datos["dominio_origen"],
         redirecciones=datos["redirecciones"],
-        # El modelo la borra si el nivel es menor que Peligroso o no hay nivel.
-        url=enlace.url if nivel is not None and nivel >= Nivel.PELIGROSO else "",
+        # La dirección completa, de cualquier nivel, para investigar (decisión del 2026-12-03).
+        # Solo la ve un administrador. En la caché, el destino es el que se vio al calcular.
+        direccion_recibida=registrar_direccion(enlace.original),
+        direccion_final=_direccion(datos.get("direccion_final")),
+        # El modelo las borra si el nivel es menor que Peligroso o no hay nivel.
+        url=url_para_guardar(enlace.url) if guardar_url else "",
+        huella_url=reputacion.huella(enlace.url) if guardar_url else "",
         nivel=nivel,
         estado=datos["estado"],
         contenido=datos["contenido"],

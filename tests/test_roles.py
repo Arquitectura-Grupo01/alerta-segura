@@ -119,11 +119,23 @@ def test_un_analista_no_abre_catalogo_reglas_cuentas_ni_auditoria(cuentas, ingre
     assert client.get(reverse("admin:auth_user_add")).status_code == 403
 
 
+def _pedido_de(cuenta):
+    from django.test import RequestFactory
+
+    pedido = RequestFactory().get(reverse("admin:index"))
+    pedido.user = cuenta
+    return pedido
+
+
 def test_un_analista_abre_la_curacion(cuentas, ingresar_consola):
     analista, _ = cuentas
     client = ingresar_consola(analista)
     assert client.get(reverse("admin:curacion_reportedesacuerdo_changelist")).status_code == 200
-    app_list = client.get(reverse("admin:index")).context["app_list"]
+    assert client.get(reverse("admin:index")).status_code == 200
+    # La administración técnica es del administrador; la lista de modelos que vería el
+    # analista sale de los mismos permisos.
+    assert client.get(reverse("admin:consola_tecnico")).status_code == 403
+    app_list = admin.site.get_app_list(_pedido_de(analista))
     apps = {app["app_label"] for app in app_list}
     modelos = {(app["app_label"], m["object_name"]) for app in app_list for m in app["models"]}
     assert "curacion" in apps
@@ -144,7 +156,8 @@ def test_un_administrador_abre_cuentas_y_auditoria(cuentas, ingresar_consola):
 def test_una_cuenta_interna_sin_rol_no_ve_nada(django_user_model, ingresar_consola):
     sin_rol = django_user_model.objects.create_user("sin-rol", password=CLAVE, is_staff=True)
     client = ingresar_consola(sin_rol)
-    assert client.get(reverse("admin:index")).context["app_list"] == []
+    assert client.get(reverse("admin:index")).status_code == 403
+    assert admin.site.get_app_list(_pedido_de(sin_rol)) == []
     for modelo in admin.site._registry:
         ruta = reverse(f"admin:{modelo._meta.app_label}_{modelo._meta.model_name}_changelist")
         assert client.get(ruta).status_code == 403, ruta
