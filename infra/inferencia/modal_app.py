@@ -8,8 +8,11 @@ en 127.0.0.1 dentro del contenedor y nunca queda expuesto.
 La dirección pública es una puerta en CPU (`web`) que revisa el pedido. Solo uno válido
 despierta la GPU (`Inferencia`), así que un bot que recorre direcciones no gasta crédito.
 
-La GPU se cobra por segundo y el contenedor se apaga solo tras `APAGAR_TRAS_SEGUNDOS` sin
-pedidos. `max_containers=1` pone un tope al gasto: nunca hay dos GPU encendidas a la vez.
+La GPU se cobra por segundo. `SIEMPRE_ENCENDIDOS` deja un contenedor listo aunque no haya
+pedidos: arrancar la GPU y cargar el modelo tarda más que los 40 s que espera el backend, así
+que con 0 la primera captura después de una pausa siempre se corta. Con 0, el contenedor se
+apaga tras `APAGAR_TRAS_SEGUNDOS` sin pedidos. `max_containers=1` pone un tope al gasto: nunca
+hay dos GPU encendidas a la vez.
 
 Uso, desde esta carpeta y con la cuenta de Modal ya enlazada (`modal token new`):
 
@@ -35,6 +38,10 @@ MODELO = "qwen3-vl:4b-instruct"
 IMAGEN_OLLAMA = "ollama/ollama:0.40.19"
 GPU = "L4"
 APAGAR_TRAS_SEGUNDOS = 60
+# Contenedores que quedan encendidos sin pedidos, en la GPU y en la puerta. 1 desde el
+# 2026-12-04 (docs/decisiones.md): la GPU encendida todo el día gasta crédito sin parar. Para
+# volver a apagarla en las pausas, pon 0 y despliega de nuevo.
+SIEMPRE_ENCENDIDOS = 1
 RUTA_MODELOS = "/modelos"
 OLLAMA_LOCAL = "http://127.0.0.1:11434"
 MAXIMO_CUERPO = 4 * 1024 * 1024
@@ -142,6 +149,7 @@ def crear_api(token: str, reenviar):
     gpu=GPU,
     volumes={RUTA_MODELOS: volumen},
     scaledown_window=APAGAR_TRAS_SEGUNDOS,
+    min_containers=SIEMPRE_ENCENDIDOS,
     max_containers=1,
     timeout=180,
 )
@@ -172,6 +180,7 @@ class Inferencia:
 @app.function(
     image=imagen_puerta,
     secrets=[modal.Secret.from_name("alerta-inferencia")],
+    min_containers=SIEMPRE_ENCENDIDOS,
     max_containers=1,
     timeout=180,
 )
