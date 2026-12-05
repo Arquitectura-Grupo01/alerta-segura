@@ -80,7 +80,7 @@ ALERTA_MODELO_SEGUNDOS=40
 
 Render no tiene GPU. `modal_app.py` corre el mismo Ollama y el mismo modelo en una GPU L4 de Modal, con el contrato del proxy: solo `POST /api/chat` con el token, cuerpos de 4 MB como máximo y 404 para todo lo demás. Ollama escucha solo dentro del contenedor.
 
-Modal cobra la GPU por segundo, no por token. El plan Starter trae 30 dólares de crédito al mes. Nunca hay más de un contenedor encendido. Desde el 2026-12-04 uno queda siempre encendido (`SIEMPRE_ENCENDIDOS = 1`): arrancar la GPU y cargar el modelo tarda más que `ALERTA_MODELO_SEGUNDOS`, y con la GPU apagada la primera captura después de una pausa seguía sin el modelo. Encendida gasta crédito todo el día. Con `SIEMPRE_ENCENDIDOS = 0` el contenedor se apaga tras 60 s sin pedidos.
+Modal cobra la GPU por segundo, no por token. El plan Starter trae 30 dólares de crédito al mes. Nunca hay más de un contenedor encendido. Con `SIEMPRE_ENCENDIDOS = 0` el contenedor se apaga tras 60 s sin pedidos. Arrancar la GPU y cargar el modelo tarda más que `ALERTA_MODELO_SEGUNDOS`, así que la primera captura después de una pausa sigue sin el modelo, y el QR y los enlaces se revisan igual. Con `SIEMPRE_ENCENDIDOS = 1` no se corta, pero la GPU gasta crédito todo el día; así estuvo el 2026-12-04 para la exposición.
 
 ```bash
 pip install modal
