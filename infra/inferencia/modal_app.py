@@ -38,10 +38,11 @@ MODELO = "qwen3-vl:4b-instruct"
 IMAGEN_OLLAMA = "ollama/ollama:0.40.19"
 GPU = "L4"
 APAGAR_TRAS_SEGUNDOS = 60
-# Contenedores que quedan encendidos sin pedidos, en la GPU y en la puerta. 1 desde el
-# 2026-12-04 (docs/decisiones.md): la GPU encendida todo el día gasta crédito sin parar. Para
-# volver a apagarla en las pausas, pon 0 y despliega de nuevo.
-SIEMPRE_ENCENDIDOS = 1
+# Contenedores que quedan encendidos sin pedidos, en la GPU y en la puerta. Con 0, la GPU se
+# apaga tras APAGAR_TRAS_SEGUNDOS y la primera captura después de una pausa se corta mientras
+# arranca. Estuvo en 1 el 2026-12-04 para la exposición (docs/decisiones.md): así no se corta,
+# pero la GPU gasta crédito todo el día.
+SIEMPRE_ENCENDIDOS = 0
 RUTA_MODELOS = "/modelos"
 OLLAMA_LOCAL = "http://127.0.0.1:11434"
 MAXIMO_CUERPO = 4 * 1024 * 1024
