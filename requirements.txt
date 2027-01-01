@@ -1,13 +1,13 @@
 # Dependencias de ejecución. Rangos compatibles (~=) para recibir parches de seguridad
 # sin saltar de versión mayor. Revisar con pip-audit en cada push.
-Django~=5.2.19
+Django~=5.2.20
 django-environ~=0.14
 gunicorn~=27.0
 whitenoise~=6.12
 psycopg[binary]~=3.3
 celery[redis]~=5.7
 httpx~=0.29
-django-otp~=1.7.5
+django-otp~=1.8.1
 # Capturas y QR (tareas 42 y 43): validar y reducir imágenes, y leer códigos QR.
 Pillow~=13.0
 zxing-cpp~=3.2
